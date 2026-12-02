@@ -1,7 +1,7 @@
 # 0006. Confirmation study: three seeds, a complete input cost test, an exposure arm, one sealed test opening
 
 **Date**: 2026-11-07
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
