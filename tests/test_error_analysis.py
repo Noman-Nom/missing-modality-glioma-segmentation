@@ -1,13 +1,15 @@
-"""Spec 0007 error analysis, build steps 1 to 4: toy truth on synthetic evals with a known answer.
+"""Spec 0007 error analysis, build steps 1 to 5: toy truth on synthetic evals with a known answer.
 
 The toy has 5 subjects. True volume per region is 1, 2, 3, 4 ml for the first four; the fifth has
 5 ml in WT and TC and an empty ET. So ET has 4 non empty subjects with exact terciles 2 and 3, and
 E1 seed averaged HD95 at pattern 1 of 10, 20, 30, 40 mm, whose linear P90 is 37.
 """
+import ast
 import csv
 import hashlib
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -43,7 +45,7 @@ def true_ml(subject, region):
     return float(i + 1)
 
 
-def eval_rows(eval_id, arm, seed):
+def eval_rows(eval_id, arm, seed, ml_scale=1.0):
     rows = []
     for s in SUBJECTS:
         for pid in range(1, 16):
@@ -55,7 +57,8 @@ def eval_rows(eval_id, arm, seed):
                              "pattern_id": pid, "pattern_name": PATTERNS[pid].name,
                              "region": region, "dice": dice, "hd95_mm": hd, "sensitivity": 1.0,
                              "precision": 1.0, "gt_empty": empty, "pred_empty": empty,
-                             "pred_ml": true_ml(s, region), "true_ml": true_ml(s, region)})
+                             "pred_ml": true_ml(s, region) * ml_scale,
+                             "true_ml": true_ml(s, region) * ml_scale})
     return rows
 
 
@@ -89,32 +92,40 @@ def no_writing(tmp_path, monkeypatch):
     monkeypatch.setattr(mt, "FIG_OUT", tmp_path / "default-figures")
 
 
-@pytest.fixture
-def toy(tmp_path, monkeypatch):
-    """A toy results tree for fold val; returns a helper with the paths and a rehash function."""
-    conf = tmp_path / "results" / "0007-confirmation"
-    compare = conf / "compare-val"
+def build_fold(conf, fold, ml_scale=1.0):
+    """compare-<fold> with its 12 evals and verdict.txt; returns (compare folder, rec, run ids)."""
+    compare = conf / f"compare-{fold}"
     compare.mkdir(parents=True)
     run_ids, hashes = {}, {}
     for arm in ea.ARMS:
         for seed in ea.SEEDS:
             key = f"{arm}_seed{seed}"
             rid = f"run-{key}"
-            d = conf / "evals" / f"{rid}-val"
+            d = conf / "evals" / f"{rid}-{fold}"
             d.mkdir(parents=True)
-            write_metrics(d / "metrics.csv", eval_rows(f"{rid}-val", arm, seed))
-            (d / "run.json").write_text(json.dumps({"status": "ok", "fold": "val"}))
+            write_metrics(d / "metrics.csv", eval_rows(f"{rid}-{fold}", arm, seed, ml_scale))
+            (d / "run.json").write_text(json.dumps({"status": "ok", "fold": fold}))
             run_ids[key], hashes[key] = rid, sha(d / "metrics.csv")
-    rec = {"compare_id": "compare-val", "status": "ok", "fold": "val", "n_cases": len(SUBJECTS),
-           "run_ids": run_ids, "eval_sha256": hashes, "compare_hash": "c" * 64}
+    rec = {"compare_id": f"compare-{fold}", "status": "ok", "fold": fold,
+           "n_cases": len(SUBJECTS), "run_ids": run_ids, "eval_sha256": hashes,
+           "compare_hash": ("c" if fold == "val" else "d") * 64}
     (compare / "run.json").write_text(json.dumps(rec))
     (compare / "verdict.txt").write_text("\n".join(VERDICT_LINES) + "\n")
+    return compare, rec, run_ids
+
+
+@pytest.fixture
+def toy(tmp_path, monkeypatch):
+    """A toy results tree for fold val; returns a helper with the paths and a rehash function."""
+    conf = tmp_path / "results" / "0007-confirmation"
+    compare, rec, run_ids = build_fold(conf, "val")
     monkeypatch.setattr(ea, "CONFIRMATION", conf)
     monkeypatch.setattr(ea, "RESULTS", tmp_path / "results" / "0008-error-analysis")
     monkeypatch.setattr(ea, "CUTPOINTS", tmp_path / "cutpoints.json")
 
     class Toy:
         root = tmp_path
+        confirmation = conf
         out = tmp_path / "results" / "0008-error-analysis" / "val"
         cut = tmp_path / "cutpoints.json"
         verdict = compare / "verdict.txt"
@@ -580,11 +591,115 @@ def test_out_must_be_empty(toy, capsys, tmp_path):
     assert "must be absent or an empty folder" in capsys.readouterr().out
 
 
-# covers: AC-5 (until build step 5). The test fold is refused outright
-def test_test_fold_is_refused_for_now(toy, capsys):
+# ---------- the test fold guard (AC-5) ----------
+
+# Test subjects have 3 times the val volumes, so cut points computed on test would bin them
+# differently from the frozen val numbers: WT val cuts are 2.33 and 3.67 ml, test WT is 3 to 15 ml.
+TEST_ML_SCALE = 3.0
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org",
+                           "-c", "commit.gpgsign=false", *args], cwd=root, check=True,
+                          capture_output=True, text=True)
+
+
+def commit_cut(toy, message="freeze"):
+    git(toy.root, "add", "cutpoints.json")
+    git(toy.root, "commit", "-q", "--no-verify", "-m", message)
+
+
+@pytest.fixture
+def frozen(toy):
+    """toy plus compare-test and rq1-test.txt, after a val run whose cutpoints.json is committed in a
+    git repo at the toy root."""
+    build_fold(toy.confirmation, "test", TEST_ML_SCALE)
+    (toy.confirmation / "rq1-test.txt").write_text("\n".join(RQ1_LINES) + "\n")
+    assert ea.main(["--fold", "val"]) == 0
+    git(toy.root, "init", "-q")
+    commit_cut(toy)
+    toy.test_out = toy.out.parent / "test"
+    return toy
+
+
+def refused_on_test(capsys, toy, words):
+    before = toy.cut.read_bytes() if toy.cut.exists() else None
     assert ea.main(["--fold", "test"]) == 1
-    assert "AC-5 guard" in capsys.readouterr().out
+    assert words in capsys.readouterr().out
     assert not (toy.out.parent / "test").exists()
+    assert (toy.cut.read_bytes() if toy.cut.exists() else None) == before
+
+
+# covers: AC-5, AC-12. The test run bins with the frozen val numbers and never writes the file
+def test_test_run_uses_the_frozen_cut_points(frozen):
+    before = frozen.cut.read_bytes()
+    assert ea.main(["--fold", "test"]) == 0
+    assert frozen.cut.read_bytes() == before
+    rec = json.loads((frozen.test_out / "run.json").read_text())
+    assert (rec["fold"], rec["status"], rec["exploratory"]) == ("test", "ok", True)
+    assert rec["cutpoints_sha256"] == sha(frozen.cut)
+    assert rec["compare_hash"] == "d" * 64
+    size = read_csv_rows(frozen.test_out / "size_strata.csv")
+    n = {(r["region"], r["bin"]): int(r["n"]) for r in size
+         if (r["kind"], r["name"], r["level"]) == ("arm", "E1", "complete")}
+    # val WT cuts 2.33, 3.67: test WT 3 is medium, 6 to 15 large (test cuts would give 2, 1, 2)
+    assert [n[("WT", b)] for b in ea.BINS] == [0, 1, 4]
+    # val ET cuts 2, 3: test ET 3 is medium, 6 to 12 large
+    assert [n[("ET", b)] for b in ea.BINS] == [0, 1, 3]
+    assert len(read_csv_rows(frozen.test_out / "claim_map.csv")) == 24
+
+
+# covers: AC-5
+def test_test_run_without_cut_points_is_refused(toy, capsys):
+    build_fold(toy.confirmation, "test", TEST_ML_SCALE)
+    refused_on_test(capsys, toy, "missing; run --fold val and commit it")
+
+
+# covers: AC-5
+def test_untracked_cut_points_are_refused(toy, capsys):
+    build_fold(toy.confirmation, "test", TEST_ML_SCALE)
+    assert ea.main(["--fold", "val"]) == 0
+    git(toy.root, "init", "-q")
+    refused_on_test(capsys, toy, "is not tracked by git")
+
+
+# covers: AC-5. An edit in the working tree, then the same edit staged
+@pytest.mark.parametrize("stage", [False, True], ids=["unstaged", "staged"])
+def test_changed_cut_points_are_refused(frozen, capsys, stage):
+    frozen.cut.write_text(frozen.cut.read_text() + "\n")
+    if stage:
+        git(frozen.root, "add", "cutpoints.json")
+    refused_on_test(capsys, frozen, "has an uncommitted or staged change")
+
+
+# covers: AC-5. Committed but not equal to a fresh computation from compare-val
+def test_committed_different_cut_points_are_refused(frozen, capsys):
+    doc = json.loads(frozen.cut.read_text())
+    doc["WT"]["size_t2_ml"] += 1e-9
+    frozen.cut.write_text(json.dumps(doc, indent=2) + "\n")
+    commit_cut(frozen, "edit")
+    refused_on_test(capsys, frozen, "differs from the cut points computed fresh from compare-val")
+
+
+# covers: AC-5. Another val eval behind compare-val makes the committed file stale
+def test_cut_points_from_other_val_evals_are_refused(frozen, capsys):
+    frozen.edit("e1_seed42", lambda df: df.assign(hd95_mm=df["hd95_mm"] + 8.0))
+    refused_on_test(capsys, frozen, "differs from the cut points computed fresh from compare-val")
+
+
+# covers: AC-4, AC-5, AC-19. Committed in a later commit with another git_commit: still equal
+def test_another_git_commit_passes_the_test_guard(frozen):
+    doc = json.loads(frozen.cut.read_text())
+    frozen.cut.write_text(json.dumps(doc | {"git_commit": "0" * 40}, indent=2) + "\n")
+    commit_cut(frozen, "later commit")
+    assert ea.main(["--fold", "test"]) == 0
+
+
+# covers: AC-15. The test fold keeps the finished folder rule
+def test_finished_test_folder_needs_a_reason(frozen, capsys):
+    assert ea.main(["--fold", "test"]) == 0
+    assert ea.main(["--fold", "test"]) == 1
+    assert "give --rerun-reason" in capsys.readouterr().out
 
 
 # ---------- the size table (AC-13, AC-16) ----------
@@ -824,3 +939,160 @@ def test_make_table_refuses_a_wrong_claim_count(toy, tmp_path):
     path.write_text("".join(path.read_text().splitlines(keepends=True)[:-1]))
     with pytest.raises(SystemExit, match="expected 18 or 24"):
         make_all(toy, tmp_path)
+
+
+# ---------- the check (AC-18) ----------
+
+chk = load("check_error_analysis")
+
+
+@pytest.fixture
+def checked(toy, monkeypatch, tmp_path):
+    """toy with the check bound to the same patched modules, and a writing/ folder in tmp."""
+    monkeypatch.setattr(chk, "ea", ea)
+    monkeypatch.setattr(chk, "mt", mt)
+    toy.writing = tmp_path / "writing"
+    return toy
+
+
+def write_tables(toy, fold):
+    assert mt.main(["--fold", fold, "--run", str(toy.out.parent / fold), "--out-dir",
+                    str(toy.writing / "tables"), "--fig-dir", str(toy.writing / "figures")]) == 0
+
+
+def run_check(toy, fold, capsys):
+    code = chk.main(["--fold", fold, "--run", str(toy.out.parent / fold), "--writing",
+                     str(toy.writing)])
+    return code, capsys.readouterr().out
+
+
+def finished_val(toy, capsys, tables=True):
+    assert ea.main(["--fold", "val"]) == 0
+    if tables:
+        write_tables(toy, "val")
+    capsys.readouterr()
+
+
+# covers: AC-18, AC-17
+def test_check_passes_on_val(checked, capsys):
+    finished_val(checked, capsys)
+    code, out = run_check(checked, "val", capsys)
+    assert (code, out.splitlines()[-1].startswith("PASS")) == (0, True), out
+
+
+# covers: AC-18, AC-5. The check passes on a test run made with the frozen cut points
+def test_check_passes_on_test(frozen, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(chk, "ea", ea)
+    monkeypatch.setattr(chk, "mt", mt)
+    frozen.writing = tmp_path / "writing"
+    assert ea.main(["--fold", "test"]) == 0
+    write_tables(frozen, "test")
+    code, out = run_check(frozen, "test", capsys)
+    assert code == 0, out
+
+
+def edit_csv(path, fn):
+    rows = read_csv_rows(path)
+    columns = list(rows[0])
+    rows = fn(rows)
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, columns, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def set_run_json(toy, **fields):
+    path = toy.out / "run.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | fields))
+
+
+# covers: AC-18. Each problem is named
+@pytest.mark.parametrize("break_it, words", [
+    (lambda t: edit_csv(t.out / "failure_rates.csv",
+                        lambda rows: [r | {"rate": "0.123456"} if i == 0 else r
+                                      for i, r in enumerate(rows)]),
+     "failure_rates.csv differs from a fresh run"),
+    (lambda t: edit_csv(t.out / "failure_rates.csv", lambda rows: rows[1:]),
+     "failure_rates: 179 rows, expected 180"),
+    (lambda t: set_run_json(t, cutpoints_sha256="0" * 64), "cutpoints_sha256 differs"),
+    (lambda t: set_run_json(t, eval_sha256={k: "0" * 64 for k in ea.RUN_IDS}),
+     "e1_seed42: eval_sha256 differs from compare-val/run.json"),
+    (lambda t: set_run_json(t, status="failed"), "status is 'failed'"),
+    (lambda t: set_run_json(t, exploratory=False), "exploratory is not true"),
+    (lambda t: (t.writing / "tables" / "0008-error-analysis-val-size.tex").write_text("x\n"),
+     "0008-error-analysis-val-size.tex differs from a fresh run"),
+    (lambda t: (t.writing / "figures" / "0008-error-analysis-val-failure.csv").unlink(),
+     "missing; run make_table.py"),
+], ids=["csv", "rows", "cutpoints", "inputs", "status", "exploratory", "stale table",
+        "missing figure"])
+def test_check_names_each_problem(checked, capsys, break_it, words):
+    finished_val(checked, capsys)
+    break_it(checked)
+    code, out = run_check(checked, "val", capsys)
+    assert code == 1
+    assert words in out
+    assert "PASS" not in out
+
+
+# covers: AC-18. A metrics file changed behind the compare is caught by its hash
+def test_check_catches_a_changed_metrics_file(checked, capsys):
+    finished_val(checked, capsys)
+    checked.edit("e3_seed43", lambda df: df, rehash=False)  # rewritten, so the bytes may differ
+    with open(checked.metrics("e3_seed43"), "a") as f:
+        f.write("\n")
+    code, out = run_check(checked, "val", capsys)
+    assert code == 1
+    assert "e3_seed43: metrics.csv sha256 differs" in out
+
+
+# covers: AC-13, AC-18
+def test_header_check(tmp_path):
+    bad, good = tmp_path / "bad.csv", tmp_path / "good.csv"
+    bad.write_text("arm,p_holm,wilcoxon_w,Stat\nE1,0.1,3,2\n")
+    good.write_text("arm,n,mean_dice\nE1,3,0.5\n")
+    assert len(chk.header_problems([bad])) == 3
+    assert chk.header_problems([good]) == []
+
+
+# covers: AC-16, AC-18. Subject IDs as whole tokens in generated files, case IDs anywhere
+def test_subject_scan(checked, capsys):
+    finished_val(checked, capsys)
+    w = checked.writing
+    assert chk.subject_problems("val", w) == []
+    (w / "refs.bib").write_text("doi = {10.1038/s41592-020-00012-z}\n")  # hand written, not scanned
+    (w / "tables" / "float.tex").write_text("0.000120 & 1.000123 \\\\\n")  # floats are not IDs
+    assert chk.subject_problems("val", w) == []
+    (w / "tables" / "leak.tex").write_text("worst & 00012 \\\\\n")
+    (w / "notes.md").write_text("see BraTS-GLI-00999-000\n")
+    found = chk.subject_problems("val", w)
+    assert len(found) == 2
+    assert "leak.tex: subject IDs ['00012']" in found[0]
+    assert "notes.md: holds a BraTS case ID" in found[1]
+
+
+# ---------- the seal (AC-14) ----------
+
+PROTOCOL_HASH = "48925eb52e0cbc05ee97ec1715484ad3cff7fc9573d8f3a68d6bf64abfe6745c"
+
+
+# covers: AC-14
+def test_the_seal_holds():
+    from common.evaluation import protocol_hash
+    assert protocol_hash() == PROTOCOL_HASH
+
+
+# covers: AC-14. The scripts import only the standard library, third party packages, common/ and
+# their own folder, never a script of another experiment
+def test_imports_stay_in_common_and_this_folder():
+    own = {p.stem for p in EXP.glob("*.py")}
+    others = {p.stem for p in (REPO / "experiments").glob("0*/*.py") if p.parent != EXP} - own
+    for path in sorted(EXP.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module]
+            else:
+                continue
+            for name in names:
+                assert name.split(".")[0] not in others, f"{path.name} imports {name}"

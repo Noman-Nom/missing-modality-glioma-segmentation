@@ -2,19 +2,22 @@
 
     uv run python experiments/0008-error-analysis/error_analysis.py --fold val
     uv run python experiments/0008-error-analysis/error_analysis.py --fold val --out <scratch dir>
+    uv run python experiments/0008-error-analysis/error_analysis.py --fold test
 
 Reads results/0007-confirmation/compare-<fold>/run.json and its 12 evals by run id (AC-1),
 averages each arm over seeds 42, 43 and 44 (AC-2), and writes results/0008-error-analysis/<fold>/
 (AC-15). The val run computes the cut points and writes experiments/0008-error-analysis/
-cutpoints.json, or checks them against that file when it exists (AC-4). Every refusal happens before
-the output folder is touched, so a refused run writes nothing. --out writes to another folder (it
-must be absent or empty), skips the finished folder refusal, and never writes cutpoints.json.
+cutpoints.json, or checks them against that file when it exists (AC-4). The test run never
+computes cut points from test data: it runs only when cutpoints.json is committed, clean and equal to
+a fresh computation from compare-val (AC-5), and then bins the test subjects with those frozen
+numbers. Every refusal happens before the output folder is touched, so a refused run writes nothing.
+--out writes to another folder (it must be absent or empty), skips the finished folder refusal, and
+never writes cutpoints.json.
 
-Build steps 1 to 3 of spec 0007: inputs, seed averaging, cut points, size_strata.csv, the
-failure, empty truth, disagreement and worst subject tables with the AC-6 count check (a broken
-count marks the run failed), and claim_map.csv parsed from the locked verdict lines (AC-12). The
-test fold stays refused until the step 5 guard (AC-5) exists. No p value and no test statistic is
-computed here (AC-13); every number is exploratory.
+Writes size_strata.csv, the failure, empty truth, disagreement and worst subject tables with the
+AC-6 count check (a broken count marks the run failed), and claim_map.csv parsed from the locked
+verdict lines (AC-12). No p value and no test statistic is computed here (AC-13); every number is
+exploratory.
 """
 import argparse
 import csv
@@ -22,6 +25,7 @@ import json
 import math
 import re
 import shutil
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -277,6 +281,42 @@ def cutpoints_status(doc):
         raise GuardError(f"{CUTPOINTS} exists and differs from the fresh val cut points; "
                          "it is left unchanged")
     return "equal"
+
+
+def git_ok(*args):
+    """True when git, run in the folder of cutpoints.json, exits 0. Any git error is False."""
+    try:
+        done = subprocess.run(["git", *args], cwd=CUTPOINTS.parent, capture_output=True,
+                              check=False)
+    except OSError:
+        return False
+    return done.returncode == 0
+
+
+def val_cut_points():
+    """The val cut points computed fresh from compare-val, as a cutpoints.json document."""
+    rec, frames = load_inputs("val")
+    return cutpoints_doc(compute_cut_points(seed_average(frames), case_facts(frames)), rec)
+
+
+def frozen_cut_points():
+    """AC-5: {region: cut points} from cutpoints.json, only when it exists, is tracked by git, has no
+    uncommitted or staged change, and gives equal cut points against compare-val. Raises GuardError
+    otherwise. The file is only read, never written."""
+    name = CUTPOINTS.name
+    if not CUTPOINTS.is_file():
+        raise GuardError(f"{CUTPOINTS} missing; run --fold val and commit it before the test run")
+    if not git_ok("ls-files", "--error-unmatch", "--", name):
+        raise GuardError(f"{CUTPOINTS} is not tracked by git; commit it before the test run")
+    if not git_ok("diff", "--quiet", "HEAD", "--", name):
+        raise GuardError(f"{CUTPOINTS} has an uncommitted or staged change; commit it or restore it")
+    try:
+        doc = json.loads(CUTPOINTS.read_text())
+    except json.JSONDecodeError as e:
+        raise GuardError(f"{CUTPOINTS} is not valid JSON: {e}") from e
+    if not equal_cut_points(doc, val_cut_points()):
+        raise GuardError(f"{CUTPOINTS} differs from the cut points computed fresh from compare-val")
+    return {r: doc[r] for r in REGIONS}
 
 
 # ---------- size strata (AC-7) ----------
@@ -553,19 +593,18 @@ def prepare_output(fold, out, rerun_reason):
 
 def run(fold, out=None, rerun_reason=None):
     """The whole run. Every refusal comes before the output folder is touched."""
-    if fold == "test":
-        raise GuardError("the test fold is refused until the AC-5 guard is built (spec 0007, "
-                         "build step 5)")
+    # test: the frozen val cut points (AC-5), checked before the test evals are read
+    cuts = frozen_cut_points() if fold == "test" else None
     rec, frames = load_inputs(fold)
     facts = case_facts(frames)
     means = seed_average(frames)
     names = pattern_names(frames)
     claims = claim_map(fold, rec["n_cases"])
-    # val only. The test path (AC-5, build step 5) must take its cut points from compare-val and
-    # bin the test subjects with those frozen numbers, never call compute_cut_points on test frames.
-    cuts = compute_cut_points(means, facts)
-    doc = cutpoints_doc(cuts, rec)
-    status = cutpoints_status(doc)
+    status = "frozen"
+    if fold == "val":
+        cuts = compute_cut_points(means, facts)
+        doc = cutpoints_doc(cuts, rec)
+        status = cutpoints_status(doc)
     resamples, seed = bootstrap_settings()
     folder, aside = prepare_output(fold, out, rerun_reason)
 
@@ -584,7 +623,7 @@ def run(fold, out=None, rerun_reason=None):
                        git_commit=commit, git_dirty=dirty, rerun_reason=rerun_reason)
     try:
         record.update(protocol_hash=protocol_hash())
-        if out is None and status == "absent":
+        if fold == "val" and out is None and status == "absent":
             CUTPOINTS.write_text(json.dumps(doc, indent=2) + "\n")
             print(f"wrote {CUTPOINTS}")
         record.update(cutpoints_sha256=sha256_file(CUTPOINTS) if CUTPOINTS.is_file() else None)

@@ -48,6 +48,7 @@ Folder numbers are build order. E numbers (E0 to E7, defined in `context/project
 | E3 | Modality dropout | `0005-strategies` |
 | E4 | Modality dropout plus presence indicator | `0005-strategies` |
 | E3b | Exposure: half of training on complete input, on the E3 base | `0007-confirmation` |
+| none | Error analysis of E1, E3, E4 and E3b (descriptive, exploratory; spec 0007) | `0008-error-analysis` |
 | E5 to E7 | Extensions | folder added here when built |
 | none | Infrastructure: subject level split | `0001-splits` |
 | none | Infrastructure: tracer bullet | `0002-tracer-bullet` |

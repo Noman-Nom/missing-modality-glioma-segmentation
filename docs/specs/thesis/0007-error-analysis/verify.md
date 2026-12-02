@@ -36,6 +36,15 @@ How `/check verify` proves each acceptance criterion in [index.md](index.md). Ev
 - [ ] In every `failure_rates.csv` row, `n_fail` ≤ `n_fail_any_seed`, and `pattern_name` matches the one in `metrics.csv` for that `pattern_id` → AC-8
 - [ ] Per (arm, region), `worst.csv` has min(10, `n` at pattern 1) rows, and the `worst_summary.csv` counts add up to the same number → AC-11
 
+## Test guard and check (added by /develop, milestone 4, 2026-12-03)
+
+- [ ] `uv run pytest -q tests/test_error_analysis.py -k "test_run or cut_points or git_commit or check or seal or imports or subject_scan or header"` → all pass → AC-5, AC-14, AC-18, AC-19
+- [ ] `uv run pytest -q tests/test_experiment_scripts.py` → `0008-error-analysis` is in the folder set and no script runs code on import → AC-14
+- [ ] Before `cutpoints.json` exists: `error_analysis.py --fold test` → exit 1, `missing; run --fold val and commit it`, and no `results/0008-error-analysis/test/` → AC-5
+- [ ] Order on real data: `make_table.py --fold <fold>` first, then `check_error_analysis.py --fold <fold>` → `PASS`. The check compares a fresh run's tables and figures byte for byte with the `0008` files under `writing/`, so it names them `missing` if `make_table.py` has not run → AC-17, AC-18
+- [ ] After the test run: `jq -r .cutpoints_sha256 results/0008-error-analysis/test/run.json` equals `sha256sum experiments/0008-error-analysis/cutpoints.json`, and `git status --short experiments/0008-error-analysis/cutpoints.json` is empty (the test run did not write it) → AC-5
+- [ ] Subject scan scope: bare subject IDs are searched only in generated files under `writing/tables/` and `writing/figures/`; the whole `writing/` tree is searched for `BraTS-GLI-NNNNN`. Confirm this reading of AC-18 is acceptable (`refs.bib` holds the DOI token `01008`, a real subject ID range) → AC-18
+
 ## Not covered yet
 
 Nothing is built. Every box is open until `/develop` builds the spec.
