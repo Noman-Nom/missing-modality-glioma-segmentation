@@ -1,6 +1,6 @@
 # Progress Tracker
 **Update this file in the same change that moves the work, not afterwards.**
-**Current phase:** Test opening done (spec 0006); next: /check verify, /document, then thesis chapters
+**Current phase:** Confirmation study done (spec 0006, feature 14). Spec 0007 (error analysis, feature 11) written; next: /develop error analysis and statistics
 **Last updated:** 2026-12-02
 
 ## Done
@@ -56,6 +56,7 @@
   - From here AC-22 holds: no threshold, pattern, region, metric, margin or test changes. Next: `/check verify confirmation study`, `/document` for features 6, 7 and 14, then the results chapters.
 - `/check verify confirmation study` 2026-12-02: FAIL on one stale test only. Every real output reproduced byte for byte (compare-test, `rq1-test.txt`, 14 tables, the 3 E1 `analyse.py` runs), all 12 runs pass their checks again, nothing under `experiments/` changed since `62caa5e`. `/debug` 2026-12-02: `test_the_real_manifest_fails_until_the_runs_exist` asserted the state before run 9; renamed `test_the_real_manifest_names_all_12_runs`, now asserts no missing entry, and PASS when `results/` is present (exit 1 on CI, where it is absent). Test only, no protocol file touched. Next: rerun `/check verify confirmation study`.
 - `/check verify confirmation study` rerun 2026-12-02 on `9fbd76d`: PASS. The fixed test passes; 4 confirmation test files 379 passed; ruff clean; `check_confirmation.py` PASS on 12 models; `compare_seeds.py --fold test` into a scratch folder gives the 5 outputs byte equal and leaves `preflight.json` untouched; `rq1-test.txt` byte equal (6 lines); the 7 test tables equal apart from the `% git` header line. Scope `Verify it` ticked; 9 `verify.md` steps ticked. Owed: the `verify.md` lines that describe the state before the runs (lines 9, 10, 45, 47, 67) need rewording by `/develop`. Next: `/document` (features 6, 7, 14).
+- Spec 0007 error analysis (scope feature 11) written and accepted 2026-12-02 (`docs/specs/thesis/0007-error-analysis/`, status Proposed), cross checked by a second model (1 bug and about 20 gaps fixed before acceptance). Descriptive and exploratory only, no new p values, in a new `experiments/0008-error-analysis/`: size strata from val terciles, failure rates (Dice below 0.5), empty truth, Dice and HD95 disagreement (val P90), worst 10 subjects, a claim map of every H line, pgfplots figures. Cut points are frozen in a committed `cutpoints.json` before one test run. Disclosure: while designing, the AI read E1 seed 42 failure and empty counts on test as well as val; recorded in `rationale.md`. Nothing built yet.
 
 ## Next
 - Rerun `/check verify confirmation study` (spec 0006) after the stale test fix, then `/document`, then the results chapters (all numbers from `writing/tables/` and `results/`).
