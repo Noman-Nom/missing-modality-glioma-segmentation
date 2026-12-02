@@ -172,7 +172,7 @@ Done when: `prereg-v1` is public, all 12 models pass their checks, the literatur
 - [x] Verify it: /check verify confirmation study
 - [x] Test it: /test confirmation study
 - [x] Review it (fresh model): /check review confirmation study
-- [ ] Document it: /document confirmation study
+- [x] Document it: /document confirmation study
 
 ## Slice 5: Extensions (optional)
 
