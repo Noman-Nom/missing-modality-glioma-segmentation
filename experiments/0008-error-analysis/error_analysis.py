@@ -90,6 +90,8 @@ def compare_record(fold):
 def eval_problems(key, df, n_cases):
     """Every failed AC-1 shape rule on one metrics frame."""
     errors = []
+    if df["subject"].nunique() != n_cases:
+        errors.append(f"{df['subject'].nunique()} subjects, expected {n_cases}")
     if len(df) != n_cases * len(PATTERN_IDS) * len(REGIONS):
         errors.append(f"{len(df)} rows, expected {n_cases} x 15 x 3")
     if set(df["pattern_id"]) != set(PATTERN_IDS):
@@ -332,6 +334,8 @@ def run(fold, out=None, rerun_reason=None):
     rec, frames = load_inputs(fold)
     facts = case_facts(frames)
     means = seed_average(frames)
+    # val only. The test path (AC-5, build step 5) must take its cut points from compare-val and
+    # bin the test subjects with those frozen numbers, never call compute_cut_points on test frames.
     cuts = compute_cut_points(means, facts)
     doc = cutpoints_doc(cuts, rec)
     status = cutpoints_status(doc)
@@ -376,9 +380,6 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--rerun-reason", default=None)
     a = ap.parse_args(argv)
-    if a.out is not None and a.rerun_reason:
-        print("ERROR: --rerun-reason has no use with --out")
-        return 1
     try:
         run(a.fold, a.out, a.rerun_reason)
     except GuardError as e:

@@ -270,6 +270,8 @@ def test_compare_not_ok_is_refused(toy, capsys):
 # covers: AC-1
 @pytest.mark.parametrize(("fn", "words"), [
     (lambda df: df.iloc[:-1], "rows, expected"),
+    (lambda df: df.assign(subject=df["subject"].mask(df.index == 0, "00999")),
+     "6 subjects, expected 5"),
     (lambda df: df.assign(dice=df["dice"].where(df.index != 3)), "NaN dice"),
     (lambda df: df.assign(hd95_mm=df["hd95_mm"].where(df.index != 3)), "NaN hd95_mm"),
     (lambda df: df.assign(region=df["region"].replace("ET", "NCR")), "are not WT, TC, ET"),
@@ -407,6 +409,20 @@ def test_size_table(toy, tmp_path):
     assert tex.count(r"\\") == 1 + 18
     assert not any(s in tex for s in SUBJECTS)
     assert "-0.125" in tex
+
+
+# covers: AC-17, AC-18. The .tex holds no git commit, so a rerun at a later commit is byte equal
+def test_size_table_ignores_the_git_commit(toy, tmp_path):
+    ea.main(["--fold", "val"])
+    rec = json.loads((toy.out / "run.json").read_text())
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "size_strata.csv").write_bytes((toy.out / "size_strata.csv").read_bytes())
+    (other / "run.json").write_text(json.dumps(rec | {"git_commit": "0" * 40}))
+    for name, folder in (("a", toy.out), ("b", other)):
+        mt.main(["--fold", "val", "--run", str(folder), "--out-dir", str(tmp_path / name)])
+    a, b = (tmp_path / x / "0008-error-analysis-val-size.tex" for x in "ab")
+    assert a.read_bytes() == b.read_bytes()
 
 
 # covers: AC-16
