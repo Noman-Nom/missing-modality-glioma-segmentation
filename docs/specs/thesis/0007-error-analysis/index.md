@@ -141,7 +141,13 @@ Tracer Bullet: one analysis on val, end to end from the sealed evals to a table,
 
 ## Frozen cut points
 
-To be filled from `cutpoints.json` in the commit of build step 6, before the test run. Empty until then.
+Filled from `cutpoints.json` in the commit of build step 6 (2026-12-03), before the test run. Values copied at full precision (Python `repr`), no rounding. Val `compare_hash` `609c8d2506644c03dc61423e68e10c0a11ad86cb61ff620324409b73b79785bd`, 12 val `eval_sha256` (in the file).
+
+| Region | `size_t1_ml` | `size_t2_ml` | `hd95_p90_mm` |
+|---|---|---|---|
+| WT | 62.004 | 119.74366666666666 | 18.312342039744063 |
+| TC | 18.955 | 45.236666666666665 | 12.616742579142253 |
+| ET | 11.994 | 26.241 | 9.73411495685578 |
 
 ## Consequences
 
