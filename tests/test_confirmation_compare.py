@@ -1972,9 +1972,17 @@ def test_the_kept_runs_are_the_ones_of_the_spec():
 
 
 # covers: AC-23, on the real manifest, with 9 slots still empty
-def test_the_real_manifest_fails_until_the_runs_exist(capsys):
-    assert check.main(["--runs", str(REPO / "experiments/0007-confirmation/runs.toml")]) == 1
-    assert "no entry for e3b seed44" in capsys.readouterr().out
+def test_the_real_manifest_names_all_12_runs(capsys):
+    # All 12 runs are recorded (run 9 on 2026-11-28). results/ is not in git, so only a machine
+    # that holds the runs can pass the full check; elsewhere (CI) it fails on missing folders only.
+    code = check.main(["--runs", str(REPO / "experiments/0007-confirmation/runs.toml")])
+    out = capsys.readouterr().out
+    assert "no entry" not in out
+    if (REPO / "results/0007-confirmation/evals").is_dir():
+        assert code == 0
+        assert "PASS: 12 models" in out
+    else:
+        assert code == 1
 
 
 # ---- records (AC-25) ----
