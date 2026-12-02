@@ -169,7 +169,7 @@ Done when: `prereg-v1` is public, all 12 models pass their checks, the literatur
   - [x] Keep `preflight.json` once a test eval exists, and restore it at step 7 (AC-34)
   - [x] Checks and records, then the tag and Release (AC-1, AC-5, AC-6, AC-8, AC-23, AC-25)
   - [x] Human runs: 9 new trainings, 12 val evals, val compare, gate, test opening (opening done 2026-12-02, all 12 test evals PASS, step 7 run)
-- [ ] Verify it: /check verify confirmation study
+- [x] Verify it: /check verify confirmation study
 - [x] Test it: /test confirmation study
 - [x] Review it (fresh model): /check review confirmation study
 - [ ] Document it: /document confirmation study
