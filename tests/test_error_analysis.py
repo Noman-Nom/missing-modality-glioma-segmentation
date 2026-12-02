@@ -1,4 +1,4 @@
-"""Spec 0007 error analysis, build step 1: toy truth on synthetic evals with a known answer.
+"""Spec 0007 error analysis, build steps 1 and 2: toy truth on synthetic evals with a known answer.
 
 The toy has 5 subjects. True volume per region is 1, 2, 3, 4 ml for the first four; the fifth has
 5 ml in WT and TC and an empty ET. So ET has 4 non empty subjects with exact terciles 2 and 3, and
@@ -241,9 +241,178 @@ def test_bootstrap_matches_one_shared_index_matrix(toy):
 def test_two_runs_give_byte_equal_csv(toy, tmp_path):
     assert ea.main(["--fold", "val", "--out", str(tmp_path / "a")]) == 0
     assert ea.main(["--fold", "val", "--out", str(tmp_path / "b")]) == 0
-    a, b = (tmp_path / x / "size_strata.csv" for x in "ab")
-    assert a.read_bytes() == b.read_bytes()
-    assert b"\r\n" not in a.read_bytes()
+    names = sorted(f.name for f in (tmp_path / "a").glob("*.csv"))
+    assert names == sorted(f"{n}.csv" for n in OUTPUT_TABLES)
+    for name in names:
+        a, b = (tmp_path / x / name for x in "ab")
+        assert a.read_bytes() == b.read_bytes()
+        assert b"\r\n" not in a.read_bytes()
+
+
+# ---------- widen: failure, empty truth, disagreement, worst (AC-6, AC-8 to AC-11) ----------
+
+OUTPUT_TABLES = ("size_strata", "failure_rates", "empty_truth", "disagreement", "worst",
+                 "worst_summary")
+
+
+def run_val(toy, tmp_path):
+    out = tmp_path / "run"
+    assert ea.main(["--fold", "val", "--out", str(out)]) == 0
+    return {n: read_csv_rows(out / f"{n}.csv") for n in OUTPUT_TABLES}
+
+
+def pick(rows, **match):
+    return [r for r in rows if all(r[k] == str(v) for k, v in match.items())]
+
+
+# covers: AC-6, AC-8. Row counts, and the n + n_empty rule with an empty ET case present
+def test_every_case_lands_in_exactly_one_place(toy, tmp_path):
+    t = run_val(toy, tmp_path)
+    assert len(t["failure_rates"]) == len(t["disagreement"]) == 4 * 3 * 15
+    assert len(t["empty_truth"]) == 4 * 15  # ET only, every arm and pattern
+    assert {r["region"] for r in t["empty_truth"]} == {"ET"}
+    for r in t["failure_rates"]:
+        n_empty = sum(int(e["n_empty"]) for e in pick(t["empty_truth"], arm=r["arm"],
+                      region=r["region"], pattern_id=r["pattern_id"]))
+        assert int(r["n"]) + n_empty == len(SUBJECTS)
+        assert r["n"] == ("4" if r["region"] == "ET" else "5")
+    assert len(t["worst_summary"]) == 4 * 3 * 3
+
+
+# covers: AC-17. Row order arm, region, pattern
+def test_failure_rows_follow_the_fixed_order(toy, tmp_path):
+    rows = run_val(toy, tmp_path)["failure_rates"]
+    order = [(r["arm"], r["region"], int(r["pattern_id"])) for r in rows]
+    assert order == [(a, g, p) for a in ("E1", "E3", "E4", "E3b") for g in ("WT", "TC", "ET")
+                     for p in range(1, 16)]
+    assert rows[0]["pattern_name"] == PATTERNS[1].name
+
+
+# covers: AC-8, AC-19. E3 seed 42 at pattern 1 is exactly 0.5: not a failure in any seed.
+# At patterns 2 to 15 it is 0.49, and E3b seed 42 is 0.4375: n_fail_any_seed catches a subject
+# failing in one seed only, while the seed average (above 0.5) does not fail.
+def test_dice_half_is_no_failure_and_one_seed_failures_are_caught(toy, tmp_path):
+    rows = run_val(toy, tmp_path)["failure_rates"]
+    e3_p1 = pick(rows, arm="E3", region="WT", pattern_id=1)[0]
+    assert (e3_p1["n_fail"], e3_p1["n_fail_any_seed"]) == ("0", "0")
+    e3_p2 = pick(rows, arm="E3", region="WT", pattern_id=2)[0]
+    assert (e3_p2["n_fail"], e3_p2["n_fail_any_seed"], e3_p2["rate"]) == ("0", "5", "0.000000")
+    e3b_et = pick(rows, arm="E3b", region="ET", pattern_id=1)[0]
+    assert (e3b_et["n_fail"], e3b_et["n_fail_any_seed"]) == ("0", "4")
+    assert all(r["n_fail_any_seed"] == "0" for r in pick(rows, arm="E1"))
+
+
+# covers: AC-8, AC-11. A seed averaged Dice of exactly 0.5 is no failure; 0.25 is, and ranks first
+def test_seed_averaged_failure_and_worst_order(toy, tmp_path):
+    def set_dice(df):
+        at = (df["region"] == "WT") & (df["pattern_id"] == 1)
+        df.loc[at & (df["subject"] == "00012"), "dice"] = 0.5
+        df.loc[at & (df["subject"] == "00100"), "dice"] = 0.25
+        return df
+    for seed in ea.SEEDS:
+        toy.edit(f"e1_seed{seed}", set_dice)
+    t = run_val(toy, tmp_path)
+    r = pick(t["failure_rates"], arm="E1", region="WT", pattern_id=1)[0]
+    assert (r["n_fail"], r["n_fail_any_seed"], r["rate"]) == ("1", "1", "0.200000")
+    worst = pick(t["worst"], arm="E1", region="WT")
+    assert [w["subject"] for w in worst] == ["00100", "00012", "00200", "00300", "00400"]
+    assert [w["rank"] for w in worst] == ["1", "2", "3", "4", "5"]
+
+
+# covers: AC-9. The toy predicts every empty ET case empty in every seed
+def test_empty_truth_counts(toy, tmp_path):
+    rows = run_val(toy, tmp_path)["empty_truth"]
+    for r in rows:
+        assert (r["n_empty"], r["n_all_seeds_empty"], r["n_any_false_positive"],
+                r["mean_dice"]) == ("1", "1", "0", "1.000000")
+    assert list(rows[0]) == ea.EMPTY_COLUMNS
+
+
+# covers: AC-9. One seed predicting tumour on an empty case is a false positive, counted from the
+# raw pred_empty flag (the Dice is left at 1.0, so a float test would miss it)
+def test_one_seed_false_positive_is_counted_from_the_flag(toy, tmp_path):
+    def fp(df):
+        at = (df["subject"] == EMPTY_ET) & (df["region"] == "ET") & (df["pattern_id"] == 3)
+        df.loc[at, "pred_empty"] = False
+        return df
+    toy.edit("e4_seed43", fp)
+    rows = run_val(toy, tmp_path)["empty_truth"]
+    hit = pick(rows, arm="E4", region="ET", pattern_id=3)[0]
+    assert (hit["n_all_seeds_empty"], hit["n_any_false_positive"]) == ("0", "1")
+    others = [r for r in rows if r is not hit]
+    assert all(r["n_any_false_positive"] == "0" for r in others)
+
+
+# covers: AC-10. HD95 10..50 mm per subject. Val P90 is 46 mm in WT and TC (the 50 mm subject is
+# flagged) and 37 mm in ET (the 40 mm subject is flagged); every Dice is at least 0.5
+def test_disagreement_flags_one_subject_per_region(toy, tmp_path):
+    rows = run_val(toy, tmp_path)["disagreement"]
+    for r in rows:
+        assert r["n_flag"] == "1"
+        assert r["rate"] == ("0.250000" if r["region"] == "ET" else "0.200000")
+
+
+# covers: AC-10. A large HD95 with Dice below 0.5 is a failure, not a disagreement
+def test_disagreement_needs_dice_at_least_half(toy, tmp_path):
+    def low(df):
+        at = (df["subject"] == "00400") & (df["region"] == "WT") & (df["pattern_id"] == 1)
+        df.loc[at, "dice"] = 0.25
+        return df
+    for seed in ea.SEEDS:
+        toy.edit(f"e3_seed{seed}", low)
+    rows = run_val(toy, tmp_path)["disagreement"]
+    assert pick(rows, arm="E3", region="WT", pattern_id=1)[0]["n_flag"] == "0"
+    assert pick(rows, arm="E1", region="WT", pattern_id=1)[0]["n_flag"] == "1"
+
+
+# covers: AC-11. Ties break by subject as text; the empty ET case is never ranked; the summary
+# keeps zero bins. WT terciles of 1..5 ml are 2.33 and 3.67; ET terciles of 1..4 ml are 2 and 3
+def test_worst_and_summary(toy, tmp_path):
+    t = run_val(toy, tmp_path)
+    wt = pick(t["worst"], arm="E4", region="WT")
+    assert [w["subject"] for w in wt] == list(SUBJECTS)
+    assert [w["size_bin"] for w in wt] == ["small", "small", "medium", "large", "large"]
+    et = pick(t["worst"], arm="E4", region="ET")
+    assert [w["subject"] for w in et] == list(SUBJECTS[:4])
+    assert [w["size_bin"] for w in et] == ["small", "small", "medium", "large"]
+    summary = {(r["region"], r["bin"]): r["count"] for r in pick(t["worst_summary"], arm="E4")}
+    assert summary[("ET", "small")] == "2" and summary[("ET", "large")] == "1"
+    assert summary[("WT", "large")] == "2"
+
+
+# covers: AC-11. More than 10 subjects gives exactly 10 rows
+def test_worst_keeps_ten():
+    rows = [{"subject": f"{i:05d}", "region": "WT", "pattern_id": 1, "gt_empty": False,
+             "dice": 0.5, "hd95_mm": 1.0, "true_ml": 1.0} for i in range(12, 0, -1)]
+    cases = {arm: pd.DataFrame(rows) for arm in ea.ARMS}
+    cuts = {r: {"size_t1_ml": 1.0, "size_t2_ml": 2.0} for r in ("WT", "TC", "ET")}
+    worst = [w for w in ea.worst_rows(cases, cuts) if w["arm"] == "E1"]
+    assert [w["subject"] for w in worst] == [f"{i:05d}" for i in range(1, 11)]
+
+
+# covers: AC-6. The count check names a dropped case, and a broken count fails the run
+def test_count_check_catches_a_dropped_case(toy, tmp_path, monkeypatch):
+    t = run_val(toy, tmp_path)
+    args = [t[n] for n in ("size_strata", "failure_rates", "empty_truth", "disagreement",
+                           "worst", "worst_summary")]
+    assert ea.count_problems(len(SUBJECTS), *args) == []
+    args[2] = args[2][1:]  # drop one empty truth row: an ET case vanishes
+    assert any("n_empty 0" in p for p in ea.count_problems(len(SUBJECTS), *args))
+    monkeypatch.setattr(ea, "empty_truth_rows", lambda cases, names: [])
+    with pytest.raises(RuntimeError, match="AC-6"):
+        ea.main(["--fold", "val"])
+    assert json.loads((toy.out / "run.json").read_text())["status"] == "failed"
+    assert not (toy.out / "failure_rates.csv").exists()
+
+
+# covers: AC-1. A flag that is not True or False is refused
+def test_non_boolean_pred_empty_is_refused(toy, capsys):
+    def bad(df):
+        df["pred_empty"] = df["pred_empty"].astype(object)
+        df.loc[0, "pred_empty"] = "maybe"
+        return df
+    toy.edit("e1_seed42", bad)
+    refused(capsys, ["--fold", "val"], "pred_empty is not True or False", toy)
 
 
 # ---------- refusals: exit 1 and write nothing ----------

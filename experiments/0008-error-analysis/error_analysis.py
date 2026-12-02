@@ -10,8 +10,9 @@ cutpoints.json, or checks them against that file when it exists (AC-4). Every re
 the output folder is touched, so a refused run writes nothing. --out writes to another folder (it
 must be absent or empty), skips the finished folder refusal, and never writes cutpoints.json.
 
-Build step 1 of spec 0007: inputs, seed averaging, cut points, size_strata.csv and run.json. The
-test fold stays refused until the step 5 guard (AC-5) exists. No p value and no test statistic is
+Build steps 1 and 2 of spec 0007: inputs, seed averaging, cut points, size_strata.csv, and the
+failure, empty truth, disagreement and worst subject tables, with the AC-6 count check (a broken
+count marks the run failed). The test fold stays refused until the step 5 guard (AC-5) exists. No p value and no test statistic is
 computed here (AC-13); every number is exploratory.
 """
 import argparse
@@ -58,6 +59,14 @@ METRICS = ("dice", "hd95_mm")
 TRUE_ML_TOL = 1e-6  # AC-2, across evals
 CUT_KEYS = ("size_t1_ml", "size_t2_ml", "hd95_p90_mm")
 FOLDS = ("val", "test")
+FAIL_DICE = 0.5  # AC-8: a seed averaged Dice strictly below this is a failure
+WORST_N = 10  # AC-11
+CASE_COLUMNS = ["arm", "region", "pattern_id", "pattern_name"]
+FAILURE_COLUMNS = CASE_COLUMNS + ["n", "n_fail", "n_fail_any_seed", "rate"]
+EMPTY_COLUMNS = CASE_COLUMNS + ["n_empty", "n_all_seeds_empty", "n_any_false_positive", "mean_dice"]
+DISAGREE_COLUMNS = CASE_COLUMNS + ["n", "n_flag", "rate"]
+WORST_COLUMNS = ["arm", "region", "rank", "subject", "dice", "hd95_mm", "true_ml", "size_bin"]
+WORST_SUMMARY_COLUMNS = ["arm", "region", "bin", "count"]
 SIZE_COLUMNS = ["kind", "name", "region", "level", "bin", "n", "mean_dice", "median_dice",
                 "mean_diff", "median_diff", "ci_low", "ci_high"]
 RUN_JSON_KEYS = ("fold", "status", "exploratory", "compare_id", "compare_hash", "run_ids",
@@ -104,6 +113,9 @@ def eval_problems(key, df, n_cases):
         n = int(df[m].isna().sum())
         if n:
             errors.append(f"{n} NaN {m}")
+    for flag in ("gt_empty", "pred_empty"):
+        if df[flag].dtype != bool:
+            errors.append(f"{flag} is not True or False on every row")
     return [f"{key}: {e}" for e in errors]
 
 
@@ -158,10 +170,29 @@ def case_facts(frames):
 
 
 def seed_average(frames):
-    """{arm: one row per (subject, region, pattern), dice and hd95_mm the mean over 3 seeds}."""
+    """{arm: one row per (subject, region, pattern)}: dice and hd95_mm the mean over 3 seeds (AC-2),
+    plus dice_min, the lowest seed Dice (AC-8), and all_seeds_empty, true when every seed predicted
+    an empty region (AC-9). Both come from the raw per seed values, never from the mean."""
     return {arm: pd.concat([frames[f"{arm}_seed{s}"] for s in SEEDS])
-            .groupby(KEY, as_index=False)[list(METRICS)].mean()
+            .groupby(KEY, as_index=False)
+            .agg(dice=("dice", "mean"), hd95_mm=("hd95_mm", "mean"), dice_min=("dice", "min"),
+                 all_seeds_empty=("pred_empty", "all"))
             for arm in ARMS}
+
+
+def pattern_names(frames):
+    """{pattern_id: pattern_name} from metrics.csv. Refused if an id has two names."""
+    pairs = pd.concat([df[["pattern_id", "pattern_name"]] for df in frames.values()])
+    pairs = pairs.drop_duplicates()
+    if pairs["pattern_id"].duplicated().any():
+        raise GuardError("a pattern_id has more than one pattern_name across the evals")
+    return dict(zip(pairs["pattern_id"].astype(int), pairs["pattern_name"]))
+
+
+def with_facts(means, facts):
+    """{arm: the seed averaged rows joined to their case facts (true_ml, gt_empty)}."""
+    return {arm: df.merge(facts, on=["subject", "region"], how="left", validate="many_to_one")
+            for arm, df in means.items()}
 
 
 def level_values(means, metric="dice"):
@@ -283,6 +314,136 @@ def size_strata_rows(levels, facts, cuts, resamples, seed):
     return arm_rows + diff_rows
 
 
+# ---------- failure, empty truth, disagreement, worst (AC-6, AC-8 to AC-11) ----------
+
+def _groups(cases):
+    """(arm, region, pattern_id, non empty rows, empty rows) in the AC-17 order."""
+    for arm in ARMS:
+        df = cases[arm]
+        for region in REGIONS:
+            for pid in PATTERN_IDS:
+                sel = df[(df["region"] == region) & (df["pattern_id"] == pid)]
+                yield arm, region, pid, sel[~sel["gt_empty"]], sel[sel["gt_empty"]]
+
+
+def failure_rows(cases, names):
+    """AC-8, one row per (arm, region, pattern), non empty cases only."""
+    rows = []
+    for arm, region, pid, c, _ in _groups(cases):
+        n, n_fail = len(c), int((c["dice"] < FAIL_DICE).sum())
+        rows.append({"arm": ARM_NAMES[arm], "region": region, "pattern_id": pid,
+                     "pattern_name": names[pid], "n": n, "n_fail": n_fail,
+                     "n_fail_any_seed": int((c["dice_min"] < FAIL_DICE).sum()),
+                     "rate": n_fail / n if n else None})
+    return rows
+
+
+def empty_truth_rows(cases, names):
+    """AC-9, one row per (arm, region, pattern) with at least one empty truth case. Counts come from
+    the raw pred_empty flags; mean_dice is a mean of a 0 or 1 quantity. No HD95."""
+    rows = []
+    for arm, region, pid, _, e in _groups(cases):
+        if len(e):
+            rows.append({"arm": ARM_NAMES[arm], "region": region, "pattern_id": pid,
+                         "pattern_name": names[pid], "n_empty": len(e),
+                         "n_all_seeds_empty": int(e["all_seeds_empty"].sum()),
+                         "n_any_false_positive": int((~e["all_seeds_empty"]).sum()),
+                         "mean_dice": e["dice"].mean()})
+    return rows
+
+
+def disagreement_rows(cases, names, cuts):
+    """AC-10: Dice at least 0.5 but HD95 strictly above the val P90 of the region."""
+    rows = []
+    for arm, region, pid, c, _ in _groups(cases):
+        n = len(c)
+        flag = (c["dice"] >= FAIL_DICE) & (c["hd95_mm"] > cuts[region]["hd95_p90_mm"])
+        rows.append({"arm": ARM_NAMES[arm], "region": region, "pattern_id": pid,
+                     "pattern_name": names[pid], "n": n, "n_flag": int(flag.sum()),
+                     "rate": int(flag.sum()) / n if n else None})
+    return rows
+
+
+def worst_rows(cases, cuts):
+    """AC-11: per (arm, region), the 10 lowest seed averaged Dice at complete among non empty cases,
+    ties broken by subject as text."""
+    rows = []
+    for arm in ARMS:
+        df = cases[arm]
+        for region in REGIONS:
+            c = df[(df["region"] == region) & (df["pattern_id"] == COMPLETE_PATTERN)
+                   & ~df["gt_empty"]]
+            c = c.sort_values("subject", kind="mergesort").sort_values("dice", kind="mergesort")
+            for rank, r in enumerate(c.head(WORST_N).itertuples(index=False), start=1):
+                rows.append({"arm": ARM_NAMES[arm], "region": region, "rank": rank,
+                             "subject": r.subject, "dice": r.dice, "hd95_mm": r.hd95_mm,
+                             "true_ml": r.true_ml, "size_bin": size_bin(r.true_ml, cuts[region])})
+    return rows
+
+
+def worst_summary_rows(worst):
+    """AC-11: per (arm, region, bin), how many of the worst subjects fall in that bin. Zeros kept."""
+    return [{"arm": ARM_NAMES[arm], "region": region, "bin": b,
+             "count": sum(1 for w in worst if (w["arm"], w["region"], w["size_bin"])
+                          == (ARM_NAMES[arm], region, b))}
+            for arm in ARMS for region in REGIONS for b in BINS]
+
+
+def count_problems(n_cases, size, failure, empty, disagree, worst, summary):
+    """Every broken AC-6 count, as text. Works on rows built here or read back from the CSVs (cells
+    may be text), so the check script can reuse it. Empty list means every case is in exactly one
+    place."""
+    def key(r):
+        return r["arm"], r["region"], int(r["pattern_id"])
+
+    def nonempty(v):
+        return v not in (None, "")
+
+    problems = []
+    expect = len(ARMS) * len(REGIONS) * len(PATTERN_IDS)
+    for name, rows in (("failure_rates", failure), ("disagreement", disagree)):
+        if len(rows) != expect:
+            problems.append(f"{name}: {len(rows)} rows, expected {expect}")
+    fail_n = {key(r): int(r["n"]) for r in failure}
+    empty_n = {key(r): int(r["n_empty"]) for r in empty}
+    for k in fail_n.keys() | empty_n.keys():
+        if fail_n.get(k, 0) + empty_n.get(k, 0) != n_cases:
+            problems.append(f"{k}: n {fail_n.get(k, 0)} + n_empty {empty_n.get(k, 0)} "
+                            f"is not {n_cases}")
+    for r in disagree:
+        if int(r["n"]) != fail_n.get(key(r)):
+            problems.append(f"{key(r)}: disagreement n {r['n']} differs from failure_rates")
+    for r in empty:
+        if int(r["n_all_seeds_empty"]) + int(r["n_any_false_positive"]) != int(r["n_empty"]):
+            problems.append(f"{key(r)}: empty truth counts do not add up to n_empty")
+    for r in failure:
+        if int(r["n_fail"]) > int(r["n_fail_any_seed"]):
+            problems.append(f"{key(r)}: n_fail above n_fail_any_seed")
+    binned = {}
+    for r in size:
+        if r["kind"] == "arm":
+            k = (r["name"], r["region"], r["level"])
+            binned[k] = binned.get(k, 0) + int(r["n"])
+    for (arm, region, level), n in binned.items():
+        if n != fail_n.get((arm, region, COMPLETE_PATTERN)):
+            problems.append(f"size_strata {arm} {region} {level}: {n} subjects over the bins, "
+                            "differs from failure_rates at pattern 1")
+    if len(summary) != len(ARMS) * len(REGIONS) * len(BINS):
+        problems.append(f"worst_summary: {len(summary)} rows, expected 36")
+    for arm in ARMS:
+        for region in REGIONS:
+            a = ARM_NAMES[arm]
+            ranked = [w for w in worst if (w["arm"], w["region"]) == (a, region)]
+            want = min(WORST_N, fail_n.get((a, region, COMPLETE_PATTERN), 0))
+            counted = sum(int(s["count"]) for s in summary if (s["arm"], s["region"]) == (a, region))
+            if len(ranked) != want or counted != want:
+                problems.append(f"worst {a} {region}: {len(ranked)} ranked, {counted} in the "
+                                f"summary, expected {want}")
+            if any(not nonempty(w["subject"]) for w in ranked):
+                problems.append(f"worst {a} {region}: a row has no subject")
+    return problems
+
+
 # ---------- writing (AC-15, AC-17) ----------
 
 def cell(v):
@@ -334,6 +495,7 @@ def run(fold, out=None, rerun_reason=None):
     rec, frames = load_inputs(fold)
     facts = case_facts(frames)
     means = seed_average(frames)
+    names = pattern_names(frames)
     # val only. The test path (AC-5, build step 5) must take its cut points from compare-val and
     # bin the test subjects with those frozen numbers, never call compute_cut_points on test frames.
     cuts = compute_cut_points(means, facts)
@@ -361,8 +523,24 @@ def run(fold, out=None, rerun_reason=None):
             CUTPOINTS.write_text(json.dumps(doc, indent=2) + "\n")
             print(f"wrote {CUTPOINTS}")
         record.update(cutpoints_sha256=sha256_file(CUTPOINTS) if CUTPOINTS.is_file() else None)
-        rows = size_strata_rows(level_values(means), facts, cuts, resamples, seed)
-        write_csv(folder / "size_strata.csv", SIZE_COLUMNS, rows)
+        size = size_strata_rows(level_values(means), facts, cuts, resamples, seed)
+        cases = with_facts(means, facts)
+        failure = failure_rows(cases, names)
+        empty = empty_truth_rows(cases, names)
+        disagree = disagreement_rows(cases, names, cuts)
+        worst = worst_rows(cases, cuts)
+        summary = worst_summary_rows(worst)
+        problems = count_problems(rec["n_cases"], size, failure, empty, disagree, worst, summary)
+        if problems:
+            raise RuntimeError("AC-6 counts broken:\n  " + "\n  ".join(problems))
+        for name, columns, rows in (
+                ("size_strata", SIZE_COLUMNS, size),
+                ("failure_rates", FAILURE_COLUMNS, failure),
+                ("empty_truth", EMPTY_COLUMNS, empty),
+                ("disagreement", DISAGREE_COLUMNS, disagree),
+                ("worst", WORST_COLUMNS, worst),
+                ("worst_summary", WORST_SUMMARY_COLUMNS, summary)):
+            write_csv(folder / f"{name}.csv", columns, rows)
         record.update(status="ok")
     except BaseException:
         record.update(status="failed")
