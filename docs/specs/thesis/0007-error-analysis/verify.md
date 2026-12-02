@@ -29,6 +29,13 @@ How `/check verify` proves each acceptance criterion in [index.md](index.md). Ev
 - [ ] `claim_map.csv` on test has 24 rows (6 H1, 9 H2, 6 H3, 3 H4), and each `verdict` matches the verdict line by eye → AC-12
 - [ ] The tables and figures compile once under XeLaTeX through a scratch stub → AC-16
 
+## Widen tables, real val (added by /develop, milestone 2, 2026-12-02)
+
+- [ ] After the real val run: `failure_rates.csv` and `disagreement.csv` have 180 rows each, `worst_summary.csv` has 36 → AC-6, AC-8, AC-10, AC-11
+- [ ] In every `empty_truth.csv` row, `n_all_seeds_empty` + `n_any_false_positive` = `n_empty` → AC-9
+- [ ] In every `failure_rates.csv` row, `n_fail` ≤ `n_fail_any_seed`, and `pattern_name` matches the one in `metrics.csv` for that `pattern_id` → AC-8
+- [ ] Per (arm, region), `worst.csv` has min(10, `n` at pattern 1) rows, and the `worst_summary.csv` counts add up to the same number → AC-11
+
 ## Not covered yet
 
 Nothing is built. Every box is open until `/develop` builds the spec.
