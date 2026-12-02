@@ -1,6 +1,6 @@
 # The thesis, explained: what it is, what is done, what is left
 
-A plain language guide for learning the project. Written 2026-11-25. It holds no validation or test scores on purpose (see section 6, "Why we hide the scores").
+A plain language guide for learning the project. Written 2026-11-25, updated 2026-12-02. It holds no validation or test scores on purpose (see section 6); the test verdict words are in `context/progress-tracker.md`.
 
 ---
 
@@ -137,11 +137,11 @@ The rule, accepted earlier: no validation Dice or HD95 is shown until step 4, th
 |---|---|---|
 | 1 | Tag `prereg-v1` and GitHub Release | Done 2026-11-07 |
 | 2 | Score the three seed 42 models again with the new scoring code | Done 2026-11-08, all checks pass |
-| 3 | Train 9 new models (one Kaggle notebook each, about 9.7 h each) | **8 of 9 done** |
-| 4 | Copy back, run checks, validation compare | Waiting for run 9 |
-| 5 | Literature gate, pin, preflight, upload test data | Not started |
-| 6 | The one test opening (3 notebook versions, about 25 h) | Not started |
-| 7 | After the opening: tables, thesis text | Not started |
+| 3 | Train 9 new models (one Kaggle notebook each, about 9.7 h each) | Done 2026-11-28 |
+| 4 | Copy back, run checks, validation compare | Done 2026-11-28 |
+| 5 | Literature gate, pin, preflight, upload test data | Done 2026-11-28 |
+| 6 | The one test opening (3 notebook versions, about 25 h) | Done 2026-12-02, 12 of 12 pass |
+| 7 | After the opening: tables, thesis text | Comparisons and tables done 2026-12-02; thesis text next |
 
 ### Step 3, the 9 trainings
 
@@ -171,16 +171,13 @@ Example, run 8 (`20261122-231346-e4ca133e`):
 
 ## 8. What is left, in order
 
-1. **Run 9 (E3b seed 44)** on your friend's account:
-   - `e3b-seed-44` → **Save Version → Save & Run All (Commit) → Save**. No other change.
-   - Check with `kaggle kernels status anithussain/e3b-seed-44` (QUEUED, then RUNNING, then COMPLETE).
-   - When COMPLETE, ask the AI to check it like run 8 (against E1 seed 44, `20261110-014951-9c894cc5`).
-   - Record `anithussain` in the tracker and in `data/DATA.md` (the "Shared with" line).
-2. **Step 4: validation compare** (laptop, no GPU): `check_confirmation.py`, then `compare_seeds.py --fold val`. This is the first time we look at the scores of all 12 models.
-3. **Step 5: the gate.** You write `docs/literature/test-gate.md` (status, date, papers read, Cai status, citation search). The AI must not write it. Then the pin, the preflight and uploading the test data to Kaggle.
-4. **Step 6: the test opening**, once, for all 12 models, in 3 notebook versions (about 25 h of GPU). After this, no rule may change. A disappointing number stays in the thesis.
-5. **Step 7**: tables, figures and thesis chapters, all made by scripts.
-6. Before submission: confirm the BraTS data terms allow the private Kaggle copy (`data/DATA.md`).
+Updated 2026-12-02. The test set has been opened, once, and every check passed. Nothing in the protocol may change now.
+
+1. **`/check verify confirmation study`**: a fresh check that spec 0006 is fully met.
+2. **`/document`**: write up features 6, 7 and 14 (E2, E3 and E4, the confirmation study).
+3. **Results chapters**: every number comes from `writing/tables/` and `results/`, never typed by hand. A disappointing number stays in.
+4. **Journal paper** (before June 2027) from the same tables.
+5. Before submission: confirm the BraTS data terms allow the private Kaggle copies (`data/DATA.md`).
 
 ---
 
