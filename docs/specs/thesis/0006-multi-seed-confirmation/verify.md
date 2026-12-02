@@ -2,8 +2,8 @@
 _Steps derived from spec 0006 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. This file covers milestones 1 to 4. The human runs add to it._
 
 ## Commands
-- [ ] `uv run pytest -q tests/test_common_strategies.py tests/test_confirmation_compare.py tests/test_strategy_runs.py tests/test_experiment_scripts.py` → all pass → AC-2, AC-3, AC-4, AC-9, AC-10, AC-11, AC-13
-- [ ] `uv run ruff check .` → clean → AC-23
+- [x] `uv run pytest -q tests/test_common_strategies.py tests/test_confirmation_compare.py tests/test_strategy_runs.py tests/test_experiment_scripts.py` → all pass → AC-2, AC-3, AC-4, AC-9, AC-10, AC-11, AC-13
+- [x] `uv run ruff check .` → clean → AC-23
 - [ ] `uv run python experiments/0003-baseline/train.py --config experiments/0007-confirmation/e3b.toml --quick --out <tmp>` → status ok, 4 input channels → AC-2
 - [ ] `uv run python experiments/0005-strategies/check_strategy.py <E3 run> --e1 results/0003-baseline/20261103-023817-f9b3afb6` → PASS, same draw counts per pattern as before this change → AC-3
 - [ ] `uv run python experiments/0007-confirmation/compare_seeds.py --runs experiments/0007-confirmation/runs.toml --fold val` on the real manifest today → exit 2, naming every empty slot, writes nothing → AC-9, AC-10
@@ -41,7 +41,7 @@ Toy folders only, until the human runs. The full `uv run pytest -q` is for the h
 ## Milestone 3 (added 2026-11-07)
 Toy folders and a toy git repo, until the human runs. No test case exists in any of these steps.
 - [ ] `uv run pytest -q` → 811 or more pass → AC-19 to AC-21, AC-27, AC-28, AC-30, AC-31
-- [ ] `uv run ruff check .` → clean → AC-23
+- [x] `uv run ruff check .` → clean → AC-23
 - [ ] `compare_seeds.py --runs experiments/0007-confirmation/runs.toml --fold test --preflight` on the real manifest today → exit 2, writes nothing → AC-20
 - [ ] `compare_seeds.py --runs experiments/0007-confirmation/runs.toml --fold val --preflight` → exit 2, `only for --fold test` → AC-20
 - [ ] `evaluate.py --run results/0003-baseline/20261103-023817-f9b3afb6 --fold test --open-test` today → exit 2, prints `test gate, nothing read`, names the missing gate file, the tag and the val compare, and leaves no `*-test` folder → AC-19, AC-27
@@ -50,7 +50,7 @@ Toy folders and a toy git repo, until the human runs. No test case exists in any
 - [ ] `grep -- '--open-test\|--fold test\|--folds test' experiments/0005-strategies/KAGGLE.md` → no match → AC-21
 - [ ] `git diff db5d56f -- experiments/0005-strategies/compare.py` → empty → AC-21
 - [ ] Read the dated notes in spec 0005, at its AC-11, AC-20, AC-21 and the E1 rescoring line → each points to spec 0006 → AC-7, AC-21
-- [ ] Real opening, human only: all 12 test evals, then `rq1_seeds.py` → 6 lines, each `agree` or `split` → AC-22, AC-30
+- [x] Real opening, human only: all 12 test evals, then `rq1_seeds.py` → 6 lines, each `agree` or `split` → AC-22, AC-30
 
 ## Value sourcing, milestone 3
 - [ ] Literature gate: in a copy of `test-gate.md`, try `papers_read: 49`, `status: Pass`, a missing `cai_status` and a second `status` line → each refused by `gate_problems`, at the preflight and at `evaluate.py`; at 50 papers it passes → AC-19
@@ -63,12 +63,12 @@ Toy folders and a toy git repo, until the human runs. No test case exists in any
 ## Milestone 4 (added 2026-11-07)
 Toy folders and a toy git repo, until the human runs. No test case exists in any of these steps.
 - [ ] `uv run pytest -q` → all pass, 811 plus the new check and records tests → AC-23
-- [ ] `uv run ruff check .` → clean → AC-23
+- [x] `uv run ruff check .` → clean → AC-23
 - [ ] `check_confirmation.py --runs experiments/0007-confirmation/runs.toml` today → exit 1, three `AC-26 <arm>: FAIL` lines, nine `no entry` lines, three `metrics.csv missing` lines → AC-1, AC-9, AC-26
 - [ ] `grep -c 'brats-joint-test' data/DATA.md docs/architecture/decisions/0002-kaggle-t4-training.md` → 1 in `data/DATA.md` (the line saying it was replaced), 0 in the ADR → AC-25
 - [ ] Read `0007-confirmation/KAGGLE.md` from top to bottom as the person who will run it → every step is there, in the order of AC-20, nothing assumes this chat → AC-20, AC-25
-- [ ] After step 2 of `KAGGLE.md`, on the real rescored evals → three `AC-26 <arm>: ok` lines → AC-7, AC-26
-- [ ] After step 4, on all 12 → `PASS` → AC-1, AC-2, AC-5, AC-9, AC-23
+- [x] After step 2 of `KAGGLE.md`, on the real rescored evals → three `AC-26 <arm>: ok` lines → AC-7, AC-26
+- [x] After step 4, on all 12 → `PASS` → AC-1, AC-2, AC-5, AC-9, AC-23
 - [ ] Human: `git tag -n99 prereg-v1` holds every fact of AC-8 plus the E4 score 0.8711, and the Release shows on GitHub → AC-8
 
 ## Value sourcing, milestone 4
@@ -81,7 +81,7 @@ Toy folders and a toy git repo, until the human runs. No test case exists in any
 ## Milestone 5, review fixes (added 2026-11-07)
 Toy folders and a toy git repo, until the human runs. No test case exists in any of these steps.
 - [ ] `uv run pytest -q` → all pass → AC-32 to AC-37
-- [ ] `uv run ruff check .` → clean → AC-23
+- [x] `uv run ruff check .` → clean → AC-23
 - [ ] Toy with 3 identical seeds → same words and numbers as `0005-strategies/compare.py`, once `seeds_agree` is removed → AC-24, AC-32
 - [ ] Toy H2 with `p_holm` under alpha and seeds at +, +, minus → `split`, `seeds_agree=2/3` → AC-32
 - [ ] Toy H3 with CI inside the margin and seeds at +0.002, minus 0.001, +0.001 → `equivalent`, `seeds_agree=2/3`, `seeds_within=3/3` → AC-32
@@ -111,7 +111,7 @@ Toy folders and a toy git repo, until the human runs. No test case exists in any
 - [ ] `git diff` of the fixes touches no `model.py`, `strategies.py`, `metrics.py`, `stats.py`, `missing.py`, `predict` or `sweep` → AC-37
 - [ ] `tests/test_common_strategies.py` pin test passes with the new hash, and `EXPECTED_PROTOCOL_HASH` equals `SEALED_HASH` → AC-37
 - [ ] Read `0007-confirmation/KAGGLE.md` step 4 to step 6 → commit before the val compare, `git status --short` prints nothing at all, both `compare-val` files in the upload and in cell 2, the same gate line corrected → AC-20, AC-25, AC-34
-- [ ] Real opening, human only: `compare_seeds.py --fold test` → every eval commit equals `preflight.json` → AC-28, AC-34
+- [x] Real opening, human only: `compare_seeds.py --fold test` → every eval commit equals `preflight.json` → AC-28, AC-34
 
 ## Value sourcing, milestone 5
 - [ ] Seed values: per line, the counts match a hand count from `per_seed.csv`, at `incomplete` for H2, `complete` for H3, both for H4 → AC-32
