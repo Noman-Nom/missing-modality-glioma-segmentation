@@ -202,7 +202,7 @@ Done when: each claimed difference has a paired test with its method stated, and
 
 - [x] Design it (spec): /architect error analysis and statistics
 - [ ] Build it: /develop error analysis and statistics
-  - [ ] Thin thread on val: inputs and hash checks, seed averaging, `cutpoints.json`, size strata, `run.json`, one table (AC-1 to AC-4, AC-7, AC-13 to AC-15, AC-17)
+  - [x] Thin thread on val: inputs and hash checks, seed averaging, `cutpoints.json`, size strata, `run.json`, one table (AC-1 to AC-4, AC-7, AC-13 to AC-15, AC-17)
   - [ ] Widen: failure rates, empty truth, disagreement, worst subjects and summary, the count invariant (AC-6, AC-8 to AC-11)
   - [ ] Claim map, all tables, figure CSVs and pgfplots files (AC-12, AC-16)
   - [ ] Test guard, check script, toy truth and seal tests, `experiments/AGENTS.md` row (AC-5, AC-14, AC-18, AC-19)
