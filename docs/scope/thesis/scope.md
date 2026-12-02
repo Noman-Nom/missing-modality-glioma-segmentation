@@ -25,7 +25,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 8  | Reduced-label study (E5), optional                   | Slice 5    | planned |
 | 9  | Self-supervised pilot (E6), optional                 | Slice 5    | planned |
 | 10 | Cross-dataset evaluation (E7), only if independent   | Slice 5    | planned |
-| 11 | Error analysis and statistics                        | Slice 6    | planned |
+| 11 | Error analysis and statistics                        | Slice 6    | in-progress |
 | 12 | Thesis writing and reproducibility package           | Slice 6    | planned |
 
 Priority if time is short: 0 to 7 and 11, 12. Features 8 to 10 are extensions.
@@ -196,11 +196,21 @@ Done when: independence is documented, or the feature is dropped with the reason
 
 ## Slice 6: Analysis and thesis
 
-### 11. Error analysis and statistics · needs a decision · GA (planned)
-Paired statistics and error analysis behind every comparison in the thesis.
+### 11. Error analysis and statistics · GA (in-progress)
+Paired statistics and error analysis behind every comparison in the thesis. Spec: [0007](../../specs/thesis/0007-error-analysis/index.md). Code in `experiments/0008-error-analysis/` (descriptive, exploratory, on the locked confirmation outputs).
 Done when: each claimed difference has a paired test with its method stated, and failure cases are shown per pattern and region.
 
-- [ ] Design it (spec): /architect error analysis and statistics
+- [x] Design it (spec): /architect error analysis and statistics
+- [ ] Build it: /develop error analysis and statistics
+  - [ ] Thin thread on val: inputs and hash checks, seed averaging, `cutpoints.json`, size strata, `run.json`, one table (AC-1 to AC-4, AC-7, AC-13 to AC-15, AC-17)
+  - [ ] Widen: failure rates, empty truth, disagreement, worst subjects and summary, the count invariant (AC-6, AC-8 to AC-11)
+  - [ ] Claim map, all tables, figure CSVs and pgfplots files (AC-12, AC-16)
+  - [ ] Test guard, check script, toy truth and seal tests, `experiments/AGENTS.md` row (AC-5, AC-14, AC-18, AC-19)
+  - [ ] Real runs: val, commit `cutpoints.json` and the *Frozen cut points*, then test once, checks and tables (AC-4, AC-5, AC-18)
+- [ ] Verify it: /check verify error analysis and statistics
+- [ ] Test it: /test error analysis and statistics
+- [ ] Review it (fresh model): /check review error analysis and statistics
+- [ ] Document it: /document error analysis and statistics
 
 ### 12. Thesis writing and reproducibility package · needs a decision (planned)
 The thesis chapters, each mapped to RQs, plus a package that rebuilds every number from scripts. Open: university template, and whether `writing/tables/` is committed once real results exist.
