@@ -8,15 +8,16 @@ Prints PASS, or names each problem and exits 1. It checks a finished results/000
 compare-<fold>/run.json and the metrics files, cutpoints_sha256 against cutpoints.json, the row
 counts and the AC-6 count rule, that no output CSV header names a p value or a test statistic
 (AC-13), that a fresh run with --out into a scratch folder gives byte equal CSV files and, through
-make_table.py, byte equal .tex and figure files to those under writing/ (AC-17), and that no subject
-ID appears under writing/.
+make_table.py on both runs, byte equal .tex and figure files (AC-17), that any 0008 file already
+under writing/ matches them (a stale one fails, an absent one is fine), and that no subject ID
+appears under writing/.
 
 The subject ID scan has two parts. Every generated file under writing/tables/ and writing/figures/
 is searched for each subject of this fold as a whole token (no letter, digit or dot touching it).
 The whole writing/ tree is searched for a full case ID (BraTS-GLI- and 5 digits). Bare 5 digit
 tokens are not searched in hand written files such as refs.bib, where a DOI can hold one.
 
-Reads results and writing files only, so it needs no GPU. Run make_table.py on the fold first.
+Reads results and writing files only, so it needs no GPU. It may run before or after make_table.py.
 """
 import argparse
 import csv
@@ -131,21 +132,35 @@ def count_problems(folder, rec, fold):
     return errors
 
 
-def same_files(made, kept, what):
-    """Every file in folder made must exist in folder kept with the same bytes."""
+def tables_of(run, out, fold):
+    """make_table.py on run into out/tables and out/figures. Returns an error text or None."""
+    try:
+        with redirect_stdout(io.StringIO()):
+            mt.main(["--fold", fold, "--run", str(run), "--out-dir", str(out / "tables"),
+                     "--fig-dir", str(out / "figures")])
+    except SystemExit as e:
+        return f"make_table.py on {run} failed: {e}"
+    return None
+
+
+def file_problems(made, other, what, required):
+    """Every file in folder made must have the same bytes in folder other. A file absent from other
+    is a problem only when required."""
     errors = []
     for path in sorted(made.iterdir()):
-        other = kept / path.name
-        if not other.is_file():
-            errors.append(f"{what}: {other} missing; run make_table.py --fold <fold>"
-                          if what == "writing" else f"{what}: {path.name} missing")
-        elif other.read_bytes() != path.read_bytes():
-            errors.append(f"{what}: {other.name} differs from a fresh run")
+        twin = other / path.name
+        if not twin.is_file():
+            if required:
+                errors.append(f"{what}: {path.name} missing")
+        elif twin.read_bytes() != path.read_bytes():
+            errors.append(f"{what}: {twin.name} differs from a fresh run")
     return errors
 
 
 def rerun_problems(folder, fold, writing, scratch):
-    """AC-17: a fresh --out run gives byte equal CSVs, and its tables and figures match writing/."""
+    """AC-17: a fresh --out run gives byte equal CSVs, and make_table.py on both runs gives byte equal
+    tables and figures. A 0008 file already under writing/ must match too (a stale one fails); an
+    absent one is fine, so the check can run before make_table.py (spec 0007, build step 6)."""
     fresh = scratch / "run"
     try:
         with redirect_stdout(io.StringIO()):
@@ -154,16 +169,14 @@ def rerun_problems(folder, fold, writing, scratch):
         return [f"fresh run refused: {e}"]
     errors = [f"{n}.csv differs from a fresh run" for n in OUTPUT_CSVS
               if (folder / f"{n}.csv").read_bytes() != (fresh / f"{n}.csv").read_bytes()]
-    tables, figures = scratch / "tables", scratch / "figures"
-    try:
-        with redirect_stdout(io.StringIO()):
-                mt.main(["--fold", fold, "--run", str(fresh), "--out-dir", str(tables),
-                     "--fig-dir", str(figures)])
-    except SystemExit as e:
-        return [*errors, f"make_table.py on the fresh run failed: {e}"]
-    errors += same_files(tables, writing / "tables", "writing")
-    errors += same_files(figures, writing / "figures", "writing")
-    errors += header_problems(sorted(figures.glob("*.csv")))
+    kept, made = scratch / "kept", scratch / "fresh"
+    failed = [e for e in (tables_of(folder, kept, fold), tables_of(fresh, made, fold)) if e]
+    if failed:
+        return errors + failed
+    for d in ("tables", "figures"):
+        errors += file_problems(made / d, kept / d, "rerun", required=True)
+        errors += file_problems(made / d, writing / d, "writing", required=False)
+    errors += header_problems(sorted((made / "figures").glob("*.csv")))
     return errors
 
 

@@ -1021,10 +1021,10 @@ def set_run_json(toy, **fields):
     (lambda t: set_run_json(t, exploratory=False), "exploratory is not true"),
     (lambda t: (t.writing / "tables" / "0008-error-analysis-val-size.tex").write_text("x\n"),
      "0008-error-analysis-val-size.tex differs from a fresh run"),
-    (lambda t: (t.writing / "figures" / "0008-error-analysis-val-failure.csv").unlink(),
-     "missing; run make_table.py"),
+    (lambda t: (t.writing / "figures" / "0008-error-analysis-val-failure.csv").write_text("x\n"),
+     "0008-error-analysis-val-failure.csv differs from a fresh run"),
 ], ids=["csv", "rows", "cutpoints", "inputs", "status", "exploratory", "stale table",
-        "missing figure"])
+        "stale figure"])
 def test_check_names_each_problem(checked, capsys, break_it, words):
     finished_val(checked, capsys)
     break_it(checked)
@@ -1032,6 +1032,14 @@ def test_check_names_each_problem(checked, capsys, break_it, words):
     assert code == 1
     assert words in out
     assert "PASS" not in out
+
+
+# covers: AC-18. The check runs before make_table.py (spec build step 6): no writing/ files is fine
+def test_check_passes_before_the_tables_exist(checked, capsys):
+    finished_val(checked, capsys, tables=False)
+    code, out = run_check(checked, "val", capsys)
+    assert code == 0, out
+    assert not checked.writing.exists()
 
 
 # covers: AC-18. A metrics file changed behind the compare is caught by its hash
@@ -1081,11 +1089,11 @@ def test_the_seal_holds():
     assert protocol_hash() == PROTOCOL_HASH
 
 
-# covers: AC-14. The scripts import only the standard library, third party packages, common/ and
-# their own folder, never a script of another experiment
+# covers: AC-14. The scripts import only the standard library, third party packages and common/.
+# No script name of any experiment folder, this one included, is imported by name: other folders
+# have a make_table.py too, so a bare import could load theirs. Siblings load by file path.
 def test_imports_stay_in_common_and_this_folder():
-    own = {p.stem for p in EXP.glob("*.py")}
-    others = {p.stem for p in (REPO / "experiments").glob("0*/*.py") if p.parent != EXP} - own
+    others = {p.stem for p in (REPO / "experiments").glob("0*/*.py")}
     for path in sorted(EXP.glob("*.py")):
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Import):
