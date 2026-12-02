@@ -10,15 +10,17 @@ cutpoints.json, or checks them against that file when it exists (AC-4). Every re
 the output folder is touched, so a refused run writes nothing. --out writes to another folder (it
 must be absent or empty), skips the finished folder refusal, and never writes cutpoints.json.
 
-Build steps 1 and 2 of spec 0007: inputs, seed averaging, cut points, size_strata.csv, and the
-failure, empty truth, disagreement and worst subject tables, with the AC-6 count check (a broken
-count marks the run failed). The test fold stays refused until the step 5 guard (AC-5) exists. No p value and no test statistic is
+Build steps 1 to 3 of spec 0007: inputs, seed averaging, cut points, size_strata.csv, the
+failure, empty truth, disagreement and worst subject tables with the AC-6 count check (a broken
+count marks the run failed), and claim_map.csv parsed from the locked verdict lines (AC-12). The
+test fold stays refused until the step 5 guard (AC-5) exists. No p value and no test statistic is
 computed here (AC-13); every number is exploratory.
 """
 import argparse
 import csv
 import json
 import math
+import re
 import shutil
 import sys
 from datetime import UTC, datetime
@@ -69,6 +71,25 @@ WORST_COLUMNS = ["arm", "region", "rank", "subject", "dice", "hd95_mm", "true_ml
 WORST_SUMMARY_COLUMNS = ["arm", "region", "bin", "count"]
 SIZE_COLUMNS = ["kind", "name", "region", "level", "bin", "n", "mean_dice", "median_dice",
                 "mean_diff", "median_diff", "ci_low", "ci_high"]
+CLAIM_COLUMNS = ["line", "rq", "comparison", "test", "n", "verdict"]
+CLAIM_LINE = re.compile(r"^(H\d[abc]?) (WT|TC|ET): (.+?) \((.*)\)$")  # AC-12, verbatim
+H1_SEEDS = " All 3 E1 seeds must agree (spec 0006 AC-30)."
+# The test column, fixed text per family (spec 0007, Claim map rules)
+CLAIM_TEST = {
+    "H1a": ("Wilcoxon signed rank per pattern 2 to 15 against pattern 1, Holm over 14, Dice; "
+            "all 14 must fall (spec 0004)." + H1_SEEDS),
+    "H1b": ("Friedman over the 4 single missing patterns, Holm over 3 groups, Dice (spec 0004)."
+            + H1_SEEDS),
+    **dict.fromkeys(("H2a", "H2b", "H2c"), (
+        "Wilcoxon signed rank on the seed averaged incomplete mean, Holm over 9, all 3 seeds must "
+        "agree (specs 0005 and 0006 AC-13, AC-32).")),
+    **dict.fromkeys(("H3a", "H3b"), (
+        "95% bootstrap CI of the mean Dice diff at pattern 1 against a margin of 0.015 "
+        "(spec 0006 AC-14).")),
+    "H4": ("Gain at complete input and a 90% CI bound above minus 0.015 at incomplete, "
+           "intersection union, no Holm (spec 0006 AC-15)."),
+}
+H1_COMPARISON = {"H1a": "E1, patterns 2 to 15 vs 1", "H1b": "E1, the 4 single missing patterns"}
 RUN_JSON_KEYS = ("fold", "status", "exploratory", "compare_id", "compare_hash", "run_ids",
                  "eval_sha256", "cutpoints_sha256", "git_commit", "git_dirty", "rerun_reason",
                  "protocol_hash")
@@ -444,6 +465,49 @@ def count_problems(n_cases, size, failure, empty, disagree, worst, summary):
     return problems
 
 
+# ---------- claim map (AC-12) ----------
+
+def claim_rows(lines, n_cases, source):
+    """One claim map row per verdict line, nothing recomputed. Only group 3 of the line becomes the
+    verdict; the bracket text (which holds p values) never reaches a column (AC-13). Raises
+    GuardError on a line that does not match, a family with no test text, or a repeated line."""
+    rows, errors, seen = [], [], set()
+    for i, text in enumerate(lines, start=1):
+        m = CLAIM_LINE.match(text)
+        if m is None:
+            errors.append(f"{source} line {i} does not match the verdict pattern: {text!r}")
+            continue
+        family, region, verdict, inside = m.groups()
+        if family not in CLAIM_TEST:
+            errors.append(f"{source} line {i}: {family} has no test text in the claim map rules")
+            continue
+        line = f"{family} {region}"
+        if line in seen:
+            errors.append(f"{source} line {i}: {line} appears twice")
+        seen.add(line)
+        rows.append({"line": line, "rq": "RQ1" if family.startswith("H1") else "RQ2",
+                     "comparison": H1_COMPARISON.get(family, inside.split(",")[0].strip()),
+                     "test": CLAIM_TEST[family], "n": n_cases, "verdict": verdict})
+    if errors:
+        raise GuardError("claim map refused:\n  " + "\n  ".join(errors))
+    return rows
+
+
+def claim_map(fold, n_cases):
+    """RQ1 rows from rq1-<fold>.txt when it exists, then the verdict.txt rows (RQ order)."""
+    verdict = CONFIRMATION / f"compare-{fold}" / "verdict.txt"
+    if not verdict.is_file():
+        raise GuardError(f"{verdict} missing")
+    rq1 = CONFIRMATION / f"rq1-{fold}.txt"
+    lines = rq1.read_text().splitlines() if rq1.is_file() else []
+    rows = claim_rows(lines, n_cases, rq1.name) + claim_rows(
+        verdict.read_text().splitlines(), n_cases, verdict.name)
+    repeated = sorted({r["line"] for r in rows if sum(x["line"] == r["line"] for x in rows) > 1})
+    if repeated:
+        raise GuardError(f"claim map refused: {repeated} appear in both files")
+    return rows
+
+
 # ---------- writing (AC-15, AC-17) ----------
 
 def cell(v):
@@ -496,6 +560,7 @@ def run(fold, out=None, rerun_reason=None):
     facts = case_facts(frames)
     means = seed_average(frames)
     names = pattern_names(frames)
+    claims = claim_map(fold, rec["n_cases"])
     # val only. The test path (AC-5, build step 5) must take its cut points from compare-val and
     # bin the test subjects with those frozen numbers, never call compute_cut_points on test frames.
     cuts = compute_cut_points(means, facts)
@@ -539,7 +604,8 @@ def run(fold, out=None, rerun_reason=None):
                 ("empty_truth", EMPTY_COLUMNS, empty),
                 ("disagreement", DISAGREE_COLUMNS, disagree),
                 ("worst", WORST_COLUMNS, worst),
-                ("worst_summary", WORST_SUMMARY_COLUMNS, summary)):
+                ("worst_summary", WORST_SUMMARY_COLUMNS, summary),
+                ("claim_map", CLAIM_COLUMNS, claims)):
             write_csv(folder / f"{name}.csv", columns, rows)
         record.update(status="ok")
     except BaseException:

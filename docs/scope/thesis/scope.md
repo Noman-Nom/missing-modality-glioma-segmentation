@@ -204,7 +204,7 @@ Done when: each claimed difference has a paired test with its method stated, and
 - [ ] Build it: /develop error analysis and statistics
   - [x] Thin thread on val: inputs and hash checks, seed averaging, `cutpoints.json`, size strata, `run.json`, one table (AC-1 to AC-4, AC-7, AC-13 to AC-15, AC-17)
   - [x] Widen: failure rates, empty truth, disagreement, worst subjects and summary, the count invariant (AC-6, AC-8 to AC-11)
-  - [ ] Claim map, all tables, figure CSVs and pgfplots files (AC-12, AC-16)
+  - [x] Claim map, all tables, figure CSVs and pgfplots files (AC-12, AC-16)
   - [ ] Test guard, check script, toy truth and seal tests, `experiments/AGENTS.md` row (AC-5, AC-14, AC-18, AC-19)
   - [ ] Real runs: val, commit `cutpoints.json` and the *Frozen cut points*, then test once, checks and tables (AC-4, AC-5, AC-18)
 - [ ] Verify it: /check verify error analysis and statistics

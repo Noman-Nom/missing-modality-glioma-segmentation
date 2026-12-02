@@ -1,4 +1,4 @@
-"""Spec 0007 error analysis, build steps 1 and 2: toy truth on synthetic evals with a known answer.
+"""Spec 0007 error analysis, build steps 1 to 4: toy truth on synthetic evals with a known answer.
 
 The toy has 5 subjects. True volume per region is 1, 2, 3, 4 ml for the first four; the fifth has
 5 ml in WT and TC and an empty ET. So ET has 4 non empty subjects with exact terciles 2 and 3, and
@@ -59,6 +59,18 @@ def eval_rows(eval_id, arm, seed):
     return rows
 
 
+# A toy verdict.txt in the shape compare_seeds.py writes: 18 lines, p values inside the brackets
+VERDICT_WORDS = {"H2a": "supported", "H2b": "split", "H2c": "not supported", "H3a": "equivalent",
+                 "H3b": "cost", "H4": "not supported"}
+VERDICT_PAIR = {"H2a": "E3-E1", "H2b": "E4-E1", "H2c": "E4-E3", "H3a": "E3-E1", "H3b": "E4-E1",
+                "H4": "E3b-E3"}
+VERDICT_LINES = [f"{h} {g}: {VERDICT_WORDS[h]} ({VERDICT_PAIR[h]}, mean_diff=+0.010000, "
+                 f"ci=[-0.001, +0.002], p_holm=1e-05, seeds_agree=3/3)"
+                 for h in VERDICT_WORDS for g in ("WT", "TC", "ET")]
+RQ1_LINES = [f"{h} {g}: agree, supported (seeds 42, 43, 44)" for h in ("H1a", "H1b")
+             for g in ("WT", "TC", "ET")]
+
+
 def write_metrics(path, rows):
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, METRIC_COLUMNS, lineterminator="\n")
@@ -68,6 +80,13 @@ def write_metrics(path, rows):
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+@pytest.fixture(autouse=True)
+def no_writing(tmp_path, monkeypatch):
+    """make_table's default folders point at tmp, so no test can write under the real writing/."""
+    monkeypatch.setattr(mt, "OUT", tmp_path / "default-tables")
+    monkeypatch.setattr(mt, "FIG_OUT", tmp_path / "default-figures")
 
 
 @pytest.fixture
@@ -89,6 +108,7 @@ def toy(tmp_path, monkeypatch):
     rec = {"compare_id": "compare-val", "status": "ok", "fold": "val", "n_cases": len(SUBJECTS),
            "run_ids": run_ids, "eval_sha256": hashes, "compare_hash": "c" * 64}
     (compare / "run.json").write_text(json.dumps(rec))
+    (compare / "verdict.txt").write_text("\n".join(VERDICT_LINES) + "\n")
     monkeypatch.setattr(ea, "CONFIRMATION", conf)
     monkeypatch.setattr(ea, "RESULTS", tmp_path / "results" / "0008-error-analysis")
     monkeypatch.setattr(ea, "CUTPOINTS", tmp_path / "cutpoints.json")
@@ -97,6 +117,8 @@ def toy(tmp_path, monkeypatch):
         root = tmp_path
         out = tmp_path / "results" / "0008-error-analysis" / "val"
         cut = tmp_path / "cutpoints.json"
+        verdict = compare / "verdict.txt"
+        rq1 = conf / "rq1-val.txt"
 
         @staticmethod
         def metrics(key):
@@ -252,7 +274,7 @@ def test_two_runs_give_byte_equal_csv(toy, tmp_path):
 # ---------- widen: failure, empty truth, disagreement, worst (AC-6, AC-8 to AC-11) ----------
 
 OUTPUT_TABLES = ("size_strata", "failure_rates", "empty_truth", "disagreement", "worst",
-                 "worst_summary")
+                 "worst_summary", "claim_map")
 
 
 def run_val(toy, tmp_path):
@@ -586,12 +608,15 @@ def test_size_table_ignores_the_git_commit(toy, tmp_path):
     rec = json.loads((toy.out / "run.json").read_text())
     other = tmp_path / "other"
     other.mkdir()
-    (other / "size_strata.csv").write_bytes((toy.out / "size_strata.csv").read_bytes())
+    for path in toy.out.glob("*.csv"):
+        (other / path.name).write_bytes(path.read_bytes())
     (other / "run.json").write_text(json.dumps(rec | {"git_commit": "0" * 40}))
     for name, folder in (("a", toy.out), ("b", other)):
-        mt.main(["--fold", "val", "--run", str(folder), "--out-dir", str(tmp_path / name)])
-    a, b = (tmp_path / x / "0008-error-analysis-val-size.tex" for x in "ab")
-    assert a.read_bytes() == b.read_bytes()
+        mt.main(["--fold", "val", "--run", str(folder), "--out-dir", str(tmp_path / name),
+                 "--fig-dir", str(tmp_path / name / "figures")])
+    for sub in ("", "figures"):
+        for a in (tmp_path / "a" / sub).glob("*.*"):
+            assert a.read_bytes() == (tmp_path / "b" / sub / a.name).read_bytes(), a.name
 
 
 # covers: AC-16
@@ -600,3 +625,202 @@ def test_size_table_refuses_an_unfinished_run(toy, tmp_path):
     (toy.out / "run.json").write_text(json.dumps({"status": "failed", "fold": "val"}))
     with pytest.raises(SystemExit, match="expected 'ok'"):
         mt.main(["--fold", "val", "--run", str(toy.out), "--out-dir", str(tmp_path)])
+
+
+# ---------- claim map (AC-12) ----------
+
+# covers: AC-12, AC-13. Val without rq1-val.txt: 18 rows, verdicts verbatim, no p value anywhere
+def test_claim_map_on_val(toy, tmp_path):
+    t = run_val(toy, tmp_path)
+    rows = t["claim_map"]
+    assert len(rows) == 18
+    assert list(rows[0]) == ea.CLAIM_COLUMNS
+    assert [r["line"] for r in rows[:3]] == ["H2a WT", "H2a TC", "H2a ET"]
+    assert {r["rq"] for r in rows} == {"RQ2"} and {r["n"] for r in rows} == {"5"}
+    h4 = pick(rows, line="H4 ET")[0]
+    assert h4["comparison"] == "E3b-E3" and h4["verdict"] == "not supported"
+    assert h4["test"] == ea.CLAIM_TEST["H4"]
+    assert pick(rows, line="H2b TC")[0]["verdict"] == "split"
+    text = (tmp_path / "run" / "claim_map.csv").read_text()
+    assert "p_holm" not in text and "mean_diff" not in text
+
+
+# covers: AC-12. With rq1-<fold>.txt: 24 rows, RQ1 first, H1 comparison and seed rule fixed
+def test_claim_map_with_rq1(toy):
+    toy.rq1.write_text("\n".join(RQ1_LINES) + "\n")
+    rows = ea.claim_map("val", 5)
+    assert len(rows) == 24
+    assert [r["rq"] for r in rows] == ["RQ1"] * 6 + ["RQ2"] * 18
+    assert rows[0]["comparison"] == "E1, patterns 2 to 15 vs 1"
+    assert rows[3]["comparison"] == "E1, the 4 single missing patterns"
+    assert rows[0]["verdict"] == "agree, supported"
+    assert "All 3 E1 seeds must agree" in rows[0]["test"]
+
+
+# covers: AC-12. One claim map line per verdict word either script can write
+@pytest.mark.parametrize(("text", "verdict", "comparison"), [
+    ("H2a WT: supported (E3-E1, mean_diff=+0.1, p_holm=1e-05, seeds_agree=3/3)", "supported",
+     "E3-E1"),
+    ("H2c TC: not supported (E4-E3, mean_diff=-0.1, p_holm=0.2, seeds_agree=0/3)",
+     "not supported", "E4-E3"),
+    ("H2b ET: split (E4-E1, mean_diff=+0.1, p_holm=1e-05, seeds_agree=2/3)", "split", "E4-E1"),
+    ("H3a WT: equivalent (E3-E1, ci=[-0.01, +0.01], seeds_agree=3/3)", "equivalent", "E3-E1"),
+    ("H3b TC: cost (E4-E1, ci=[-0.03, -0.02], seeds_agree=3/3)", "cost", "E4-E1"),
+    ("H3a ET: gain (E3-E1, ci=[+0.02, +0.03], seeds_agree=3/3)", "gain", "E3-E1"),
+    ("H3b WT: inconclusive (E4-E1, ci=[-0.03, +0.01], seeds_agree=3/3)", "inconclusive",
+     "E4-E1"),
+    ("H4 ET: supported (E3b-E3, complete_p=1e-05, primary_ci90_low=-0.01)", "supported",
+     "E3b-E3"),
+    ("H1a WT: agree, supported (seeds 42, 43, 44)", "agree, supported",
+     "E1, patterns 2 to 15 vs 1"),
+    ("H1b TC: agree, not supported (seeds 42, 43, 44)", "agree, not supported",
+     "E1, the 4 single missing patterns"),
+    (("H1a ET: split, claim not made (seed 42 supported, seed 43 not supported, seed 44 "
+      "supported)"), "split, claim not made", "E1, patterns 2 to 15 vs 1"),
+])
+def test_every_verdict_word(text, verdict, comparison):
+    (row,) = ea.claim_rows([text], 7, "toy")
+    assert row["verdict"] == verdict and row["comparison"] == comparison and row["n"] == 7
+
+
+# covers: AC-12. A bad line refuses the run before anything is written
+@pytest.mark.parametrize(("line", "words"), [
+    ("H2a WT supported (E3-E1)", "does not match"),
+    ("H2a XX: supported (E3-E1)", "does not match"),
+    ("H5 WT: supported (E3-E1)", "no test text"),
+    ("", "does not match"),
+    (VERDICT_LINES[0], "appears twice"),
+])
+def test_bad_verdict_line_is_refused(toy, capsys, line, words):
+    toy.verdict.write_text("\n".join(VERDICT_LINES + [line]) + "\n")
+    refused(capsys, ["--fold", "val"], words, toy)
+    assert not toy.cut.exists()
+
+
+# covers: AC-12
+def test_missing_verdict_is_refused(toy, capsys):
+    toy.verdict.unlink()
+    refused(capsys, ["--fold", "val"], "verdict.txt missing", toy)
+
+
+# covers: AC-12. A line in both files would give one claim two rows
+def test_line_in_both_files_is_refused(toy, capsys):
+    toy.rq1.write_text(VERDICT_LINES[0] + "\n")
+    refused(capsys, ["--fold", "val"], "appear in both files", toy)
+
+
+# ---------- all tables, figure CSVs and pgfplots files (AC-16) ----------
+
+TABLES = ("size", "failure", "empty", "disagree", "worst-summary", "claims")
+FIGURES = ("size", "failure")
+
+
+def make_all(toy, tmp_path, name="w"):
+    if not toy.out.exists():
+        assert ea.main(["--fold", "val"]) == 0
+    tables, figures = tmp_path / name / "tables", tmp_path / name / "figures"
+    assert mt.main(["--fold", "val", "--run", str(toy.out), "--out-dir", str(tables),
+                    "--fig-dir", str(figures)]) == 0
+    return tables, figures
+
+
+def table_text(folder, name):
+    return (folder / f"0008-error-analysis-val-{name}.tex").read_text()
+
+
+# covers: AC-13, AC-16. Every file written, captions, labels, no subject ID, no worst.csv needed
+def test_every_table_and_figure_is_written(toy, tmp_path):
+    ea.main(["--fold", "val"])
+    (toy.out / "worst.csv").unlink()  # make_table never reads the one file with subject IDs
+    tables, figures = make_all(toy, tmp_path)
+    assert sorted(p.name for p in tables.iterdir()) == sorted(
+        f"0008-error-analysis-val-{n}.tex" for n in TABLES)
+    assert sorted(p.name for p in figures.iterdir()) == sorted(
+        f"0008-error-analysis-val-{n}.{x}" for n in FIGURES for x in ("csv", "tex"))
+    for name in TABLES:
+        tex = table_text(tables, name)
+        assert rf"\label{{tab:error-analysis-val-{name}}}" in tex
+        assert tex.count(r"\begin{table}") == 1
+        start = r"\caption{Claim map:" if name == "claims" else r"\caption{Exploratory, post hoc:"
+        assert start in tex
+    for path in [*tables.iterdir(), *figures.iterdir()]:
+        text = path.read_text()
+        assert not any(s in text for s in SUBJECTS), path.name
+    for name in FIGURES:
+        tex = (figures / f"0008-error-analysis-val-{name}.tex").read_text()
+        assert r"\begin{tikzpicture}" in tex and r"\caption" not in tex
+        assert r"\begin{figure}" not in tex and tex.count(r"\begin{axis}") == 3
+
+
+# covers: AC-16. Rows and cells of the failure, disagreement, empty and worst summary tables
+def test_table_rows_and_cells(toy, tmp_path):
+    tables, _ = make_all(toy, tmp_path)
+    failure = table_text(tables, "failure")
+    assert failure.count(r"\\") == 2 + 15
+    # E1 seed 42 at pattern 2: 0.75 - 0.125 - 0.01 is above 0.5, so 0 failures in every cell
+    assert r"2 & T1ce+T2+FLAIR & 0 (0)" in failure
+    # E3b seed 42: 0.5625 - 0.125 is below 0.5, so every non empty subject fails in one seed
+    assert "0 (4)" in failure and "0 (5)" in failure
+    assert "WT 5, TC 5, ET 4" in failure
+    empty = table_text(tables, "empty")
+    assert empty.count(r"\\") == 2 + 15
+    assert r"ET & 1 & T1+T1ce+T2+FLAIR & 1 / 1 & 0" in empty
+    assert table_text(tables, "disagree").count(r"\\") == 2 + 15
+    summary = table_text(tables, "worst-summary")
+    assert summary.count(r"\\") == 1 + 12
+    # ET non empty volumes 1, 2, 3, 4 ml, cut points 2 and 3: small holds 1 and 2 ml
+    assert r"E1 & ET & 2 & 1 & 1 \\" in summary
+
+
+# covers: AC-16. The claim map table: % escaped, n in the caption, the n column left out
+def test_claims_table(toy, tmp_path):
+    tables, _ = make_all(toy, tmp_path)
+    tex = table_text(tables, "claims")
+    assert r"$n = 5$ subjects" in tex
+    assert r"95\% bootstrap CI" in tex and r"90\% CI" in tex
+    assert "95% " not in tex.replace(r"\%", "")
+    assert r"Line & RQ & Comparison & Test & Verdict \\" in tex
+    assert tex.count(r"\\") == 1 + 18
+    assert r"\resizebox" not in tex
+
+
+# covers: AC-16. An empty_truth.csv with no rows still gives a table that compiles
+def test_empty_table_without_rows():
+    rec = {"fold": "val", "compare_id": "compare-val", "compare_hash": "c", "cutpoints_sha256": "s"}
+    tex = mt.empty_table([], rec)
+    assert r"\multicolumn{11}{c}{No subject has an empty region.} \\" in tex
+
+
+# covers: AC-16. Figure CSVs hold aggregates in %.6f; an empty bin is a gap (nan), not a zero
+def test_figure_data(toy, tmp_path):
+    _, figures = make_all(toy, tmp_path)
+    size = read_csv_rows(figures / "0008-error-analysis-val-size.csv")
+    assert list(size[0]) == ["region", "bin", "n", "E1", "E3", "E4", "E3b"]
+    assert len(size) == 9 and pick(size, region="ET", bin="small")[0]["E1"] == "0.750000"
+    failure = read_csv_rows(figures / "0008-error-analysis-val-failure.csv")
+    assert len(failure) == 45
+    assert pick(failure, region="WT", pattern_id=1)[0]["E3b"] == "0.000000"
+    size_rows = [{"kind": "arm", "name": a, "region": g, "level": "complete", "bin": b,
+                  "n": "0", "mean_dice": ""} for a in mt.ARMS for g in mt.REGIONS for b in mt.BINS]
+    header, data = mt.size_figure_data(size_rows)
+    rec = {"fold": "val", "compare_id": "compare-val", "compare_hash": "c", "cutpoints_sha256": "s"}
+    tikz = mt.panels(rec, header, data, lambda row: mt.BINS.index(row[1]), "xmin=0", "Dice")
+    assert "(0,nan)" in tikz and "unbounded coords=jump" in tikz
+
+
+# covers: AC-17. Two make_table runs on the same folder give byte equal files
+def test_tables_and_figures_are_byte_equal(toy, tmp_path):
+    a = make_all(toy, tmp_path, "a")
+    b = make_all(toy, tmp_path, "b")
+    for fa, fb in zip(a, b, strict=True):
+        for path in fa.iterdir():
+            assert path.read_bytes() == (fb / path.name).read_bytes(), path.name
+
+
+# covers: AC-16
+def test_make_table_refuses_a_wrong_claim_count(toy, tmp_path):
+    ea.main(["--fold", "val"])
+    path = toy.out / "claim_map.csv"
+    path.write_text("".join(path.read_text().splitlines(keepends=True)[:-1]))
+    with pytest.raises(SystemExit, match="expected 18 or 24"):
+        make_all(toy, tmp_path)
