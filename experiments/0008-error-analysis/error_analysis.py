@@ -122,7 +122,9 @@ def compare_record(fold):
 
 
 def eval_problems(key, df, n_cases):
-    """Every failed AC-1 shape rule on one metrics frame."""
+    """Every failed AC-1 shape rule on one metrics frame. Together, the row total, the subject
+    count, no repeated key, regions within WT, TC, ET and patterns exactly 1 to 15 prove a full grid:
+    each subject has at most 3 x 15 distinct keys, so n x 45 rows give every subject all 45."""
     errors = []
     if df["subject"].nunique() != n_cases:
         errors.append(f"{df['subject'].nunique()} subjects, expected {n_cases}")
@@ -134,7 +136,7 @@ def eval_problems(key, df, n_cases):
         errors.append(f"regions {sorted(set(df['region']) - set(REGIONS))} are not WT, TC, ET")
     if df.duplicated(KEY).any():
         errors.append(f"{int(df.duplicated(KEY).sum())} repeated (subject, region, pattern)")
-    for m in METRICS:
+    for m in (*METRICS, "true_ml"):
         n = int(df[m].isna().sum())
         if n:
             errors.append(f"{n} NaN {m}")
@@ -181,7 +183,12 @@ def case_facts(frames):
         if (g["gt_empty"].nunique() > 1).any() or (g["true_ml"].nunique() > 1).any():
             errors.append(f"{key}: true_ml or gt_empty differs across the patterns of a case")
             continue
-        facts[key] = g[["true_ml", "gt_empty"]].first().sort_index()
+        f = g[["true_ml", "gt_empty"]].first().sort_index()
+        if (f["gt_empty"] & (f["true_ml"] != 0)).any():
+            errors.append(f"{key}: empty truth with true_ml above 0")
+        if (~f["gt_empty"] & (f["true_ml"] <= 0)).any():
+            errors.append(f"{key}: a tumour with true_ml of 0 or less")
+        facts[key] = f
     if not errors:
         ref = facts[RUN_IDS[0]]
         for key, f in facts.items():
@@ -623,10 +630,6 @@ def run(fold, out=None, rerun_reason=None):
                        git_commit=commit, git_dirty=dirty, rerun_reason=rerun_reason)
     try:
         record.update(protocol_hash=protocol_hash())
-        if fold == "val" and out is None and status == "absent":
-            CUTPOINTS.write_text(json.dumps(doc, indent=2) + "\n")
-            print(f"wrote {CUTPOINTS}")
-        record.update(cutpoints_sha256=sha256_file(CUTPOINTS) if CUTPOINTS.is_file() else None)
         size = size_strata_rows(level_values(means), facts, cuts, resamples, seed)
         cases = with_facts(means, facts)
         failure = failure_rows(cases, names)
@@ -637,6 +640,11 @@ def run(fold, out=None, rerun_reason=None):
         problems = count_problems(rec["n_cases"], size, failure, empty, disagree, worst, summary)
         if problems:
             raise RuntimeError("AC-6 counts broken:\n  " + "\n  ".join(problems))
+        # written only once the counts pass, so a failed run leaves no cutpoints.json behind
+        if fold == "val" and out is None and status == "absent":
+            CUTPOINTS.write_text(json.dumps(doc, indent=2) + "\n")
+            print(f"wrote {CUTPOINTS}")
+        record.update(cutpoints_sha256=sha256_file(CUTPOINTS) if CUTPOINTS.is_file() else None)
         for name, columns, rows in (
                 ("size_strata", SIZE_COLUMNS, size),
                 ("failure_rates", FAILURE_COLUMNS, failure),

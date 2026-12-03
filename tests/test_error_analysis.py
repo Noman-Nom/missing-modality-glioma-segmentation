@@ -1178,3 +1178,33 @@ def test_read_rows_names_the_allowed_counts(tmp_path):
     assert mt.read_rows(path, 1) == [{"line": "H1 WT"}]
     with pytest.raises(SystemExit, match="missing"):
         mt.read_rows(tmp_path / "absent.csv")
+
+
+# ---------- review fixes (docs/reviews/2026-12-03-exp-error-analysis.md) ----------
+
+# covers: AC-4. A val run that fails after the inputs pass leaves no cutpoints.json behind
+def test_a_failed_val_run_writes_no_cut_points(toy, monkeypatch):
+    monkeypatch.setattr(ea, "empty_truth_rows", lambda cases, names: [])
+    with pytest.raises(RuntimeError, match="AC-6"):
+        ea.main(["--fold", "val"])
+    assert json.loads((toy.out / "run.json").read_text())["status"] == "failed"
+    assert not toy.cut.exists()
+
+
+# covers: AC-1. A NaN true_ml is refused, never binned as large
+def test_nan_true_ml_is_refused(toy, capsys):
+    toy.edit("e1_seed43", lambda df: df.assign(true_ml=df["true_ml"].where(df.index != 3)))
+    refused(capsys, ["--fold", "val"], "NaN true_ml", toy)
+
+
+# covers: AC-2. gt_empty and true_ml must agree: empty truth has 0 ml, a tumour has more than 0
+@pytest.mark.parametrize(("fn", "words"), [
+    (lambda df: df.assign(true_ml=df["true_ml"].mask(df["gt_empty"], 0.5)),
+     "empty truth with true_ml above 0"),
+    (lambda df: df.assign(true_ml=df["true_ml"].mask(df["subject"] == "00012", 0.0)),
+     "a tumour with true_ml of 0 or less"),
+])
+def test_true_ml_disagreeing_with_gt_empty_is_refused(toy, capsys, fn, words):
+    for key in ea.RUN_IDS:
+        toy.edit(key, fn)
+    refused(capsys, ["--fold", "val"], words, toy)

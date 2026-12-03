@@ -210,7 +210,7 @@ Done when: each claimed difference has a paired test with its method stated, and
 - [x] Verify it: /check verify error analysis and statistics
 - [x] Test it: /test error analysis and statistics
 - [x] Review it (fresh model): /check review error analysis and statistics
-- [ ] Document it: /document error analysis and statistics
+- [x] Document it: /document error analysis and statistics
 
 ### 12. Thesis writing and reproducibility package · needs a decision (planned)
 The thesis chapters, each mapped to RQs, plus a package that rebuilds every number from scripts. Open: university template, and whether `writing/tables/` is committed once real results exist.
