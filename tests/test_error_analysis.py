@@ -1104,3 +1104,77 @@ def test_imports_stay_in_common_and_this_folder():
                 continue
             for name in names:
                 assert name.split(".")[0] not in others, f"{path.name} imports {name}"
+
+
+# ---------- hardening: the freeze guard and the formatters ----------
+
+# covers: AC-4, AC-5. A run with --out never writes cutpoints.json, even when none exists. The
+# check's scratch rerun takes this path, so writing here would break the freeze.
+def test_a_val_run_with_out_never_writes_the_cut_points(toy, tmp_path):
+    out = tmp_path / "scratch"
+    assert ea.main(["--fold", "val", "--out", str(out)]) == 0
+    assert not toy.cut.exists()
+    assert json.loads((out / "run.json").read_text())["cutpoints_sha256"] is None
+
+
+# covers: AC-4. A corrupt cutpoints.json is refused on val and left byte unchanged
+def test_corrupt_cut_points_are_refused_on_val(toy, capsys):
+    toy.cut.write_text("{not json")
+    refused(capsys, ["--fold", "val"], "is not valid JSON", toy)
+    assert toy.cut.read_text() == "{not json"
+
+
+# covers: AC-5. A committed but corrupt cutpoints.json is refused before any test eval is read
+def test_committed_corrupt_cut_points_are_refused_on_test(frozen, capsys):
+    frozen.cut.write_text("{not json")
+    commit_cut(frozen, "corrupt")
+    refused_on_test(capsys, frozen, "is not valid JSON")
+
+
+# covers: AC-17. bool is checked before int, so True stays True and never becomes 1
+@pytest.mark.parametrize(("value", "text"), [
+    (None, ""),
+    (float("nan"), ""),
+    (np.float32("nan"), ""),
+    (True, "True"),
+    (np.bool_(False), "False"),
+    (7, "7"),
+    (np.int64(228), "228"),
+    (0.5, "0.500000"),
+    (np.float32(0.25), "0.250000"),
+    (1 / 3, "0.333333"),
+    ("00012", "00012"),
+])
+def test_cell_formats_every_kind_of_value(value, text):
+    assert ea.cell(value) == text
+
+
+# covers: AC-16. Each LaTeX special character is escaped once; the braces it adds stay as they are
+def test_tex_escapes_every_special_character_once():
+    assert mt.tex("p < 0.05 & 95% CI") == r"p < 0.05 \& 95\% CI"
+    assert mt.tex("\\") == r"\textbackslash{}"
+    assert mt.tex("$#_{}~^") == r"\$\#\_\{\}\textasciitilde{}\textasciicircum{}"
+    assert mt.tex("E3b-E3") == "E3b-E3"
+    assert mt.tex(42) == "42"
+
+
+# covers: AC-16. A difference cell: dashes when there is no difference, signed at 3 places
+@pytest.mark.parametrize(("row", "text"), [
+    ({"mean_diff": "", "ci_low": "", "ci_high": ""}, "--"),
+    ({"mean_diff": "0.0", "ci_low": "", "ci_high": ""}, "+0.000"),
+    ({"mean_diff": "-0.0625", "ci_low": "-0.125", "ci_high": "0.0005"},
+     "-0.062 [-0.125, +0.001]"),
+])
+def test_diff_cell(row, text):
+    assert mt.diff_cell(row) == text
+
+
+# covers: AC-12. The claim map row count names every allowed count when it is wrong
+def test_read_rows_names_the_allowed_counts(tmp_path):
+    path = tmp_path / "claim_map.csv"
+    path.write_text("line\nH1 WT\n")
+    with pytest.raises(SystemExit, match="1 rows in claim_map.csv, expected 18 or 24"):
+        mt.read_rows(path, mt.CLAIM_ROWS)
+    assert mt.read_rows(path, 1) == [{"line": "H1 WT"}]
+    with pytest.raises(SystemExit, match="missing"):
+        mt.read_rows(tmp_path / "absent.csv")
