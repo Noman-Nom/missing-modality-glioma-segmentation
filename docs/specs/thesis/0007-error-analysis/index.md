@@ -1,7 +1,7 @@
 # 0007. Error analysis: where and why the models fail, descriptive and exploratory, on the locked confirmation outputs
 
 **Date**: 2026-12-02
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

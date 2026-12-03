@@ -20,13 +20,14 @@ Python 3, PyTorch, MONAI, NiBabel, NumPy, SciPy, pandas. 4 GB GPU: patch trainin
 ## Commands
 Run from the repo root. Each script's docstring holds its exact run line.
 - Tracer (0002): `uv run python experiments/0002-tracer-bullet/train.py [--quick]`, then `evaluate.py --run <dir>`, `make_table.py --run <dir>`, `check_tracer.py <dir>`.
+- Error analysis (0008): `error_analysis.py --fold val`, commit `cutpoints.json`, then `--fold test` once (refused unless the file is committed, clean and equal to val), then `check_error_analysis.py --fold <fold>` and `make_table.py --fold <fold>`. A finished folder needs `--rerun-reason`.
 - Checks: `check_audit.py`, `check_splits.py`, `check_tracer.py` in each experiment folder.
 - Split reproduce check: `make_splits.py --out <tmp>/splits.csv`, then `check_splits.py --compare <tmp>/splits.csv`. Never regenerate over `data/splits/splits.csv`.
 - Tests import `common` because `pyproject.toml` puts `experiments/` on the pytest path.
 
 ## Conventions
 - One config file per experiment; seeds set in one function.
-- Outputs go only to `results/<experiment>/`. Generated LaTeX tables go to `writing/tables/`.
+- Outputs go only to `results/<experiment>/`. Generated LaTeX tables go to `writing/tables/`, generated figure data and pgfplots files to `writing/figures/`.
 - Each run prints the config hash and the git commit.
 - Notebooks may explore, but results come from scripts.
 - Scripts run nothing on import: work goes in `main()` under `if __name__ == "__main__":` (tested in `tests/test_experiment_scripts.py`).

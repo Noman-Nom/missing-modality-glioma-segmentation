@@ -1,7 +1,7 @@
 # Progress Tracker
 **Update this file in the same change that moves the work, not afterwards.**
-**Current phase:** Error analysis (spec 0007, feature 11) building: milestones 1 to 4 of 5 (thin thread, widen, claim map with tables and figures, test guard with the check) built 2026-12-02 and 2026-12-03; all 5 milestones built 2026-12-03 (val and test runs PASS, cut points frozen in `b1cfb7c` before the test run); verified PASS 2026-12-03 (/check verify, every verify.md step); next: /test error analysis and statistics
-**Last updated:** 2026-12-03
+**Current phase:** Error analysis (spec 0007, feature 11) done and merged to `main` in PR #15 (`6357403`, 2026-12-04); spec 0007 Accepted. Next: the results chapters (feature 12).
+**Last updated:** 2026-12-04
 
 ## Done
 ### A. Repo and AI setup (2026-10-17)

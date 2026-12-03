@@ -25,7 +25,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 8  | Reduced-label study (E5), optional                   | Slice 5    | planned |
 | 9  | Self-supervised pilot (E6), optional                 | Slice 5    | planned |
 | 10 | Cross-dataset evaluation (E7), only if independent   | Slice 5    | planned |
-| 11 | Error analysis and statistics                        | Slice 6    | in-progress |
+| 11 | Error analysis and statistics                        | Slice 6    | done        |
 | 12 | Thesis writing and reproducibility package           | Slice 6    | planned |
 
 Priority if time is short: 0 to 7 and 11, 12. Features 8 to 10 are extensions.
@@ -196,7 +196,7 @@ Done when: independence is documented, or the feature is dropped with the reason
 
 ## Slice 6: Analysis and thesis
 
-### 11. Error analysis and statistics · GA (in-progress)
+### 11. Error analysis and statistics · GA (done)
 Paired statistics and error analysis behind every comparison in the thesis. Spec: [0007](../../specs/thesis/0007-error-analysis/index.md). Code in `experiments/0008-error-analysis/` (descriptive, exploratory, on the locked confirmation outputs).
 Done when: each claimed difference has a paired test with its method stated, and failure cases are shown per pattern and region.
 
