@@ -209,7 +209,7 @@ Done when: each claimed difference has a paired test with its method stated, and
   - [x] Real runs: val, commit `cutpoints.json` and the *Frozen cut points*, then test once, checks and tables (AC-4, AC-5, AC-18)
 - [x] Verify it: /check verify error analysis and statistics
 - [x] Test it: /test error analysis and statistics
-- [ ] Review it (fresh model): /check review error analysis and statistics
+- [x] Review it (fresh model): /check review error analysis and statistics
 - [ ] Document it: /document error analysis and statistics
 
 ### 12. Thesis writing and reproducibility package · needs a decision (planned)
