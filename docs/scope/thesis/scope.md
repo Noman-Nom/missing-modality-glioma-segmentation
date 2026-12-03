@@ -201,16 +201,16 @@ Paired statistics and error analysis behind every comparison in the thesis. Spec
 Done when: each claimed difference has a paired test with its method stated, and failure cases are shown per pattern and region.
 
 - [x] Design it (spec): /architect error analysis and statistics
-- [ ] Build it: /develop error analysis and statistics
-  - [ ] Thin thread on val: inputs and hash checks, seed averaging, `cutpoints.json`, size strata, `run.json`, one table (AC-1 to AC-4, AC-7, AC-13 to AC-15, AC-17)
-  - [ ] Widen: failure rates, empty truth, disagreement, worst subjects and summary, the count invariant (AC-6, AC-8 to AC-11)
-  - [ ] Claim map, all tables, figure CSVs and pgfplots files (AC-12, AC-16)
-  - [ ] Test guard, check script, toy truth and seal tests, `experiments/AGENTS.md` row (AC-5, AC-14, AC-18, AC-19)
-  - [ ] Real runs: val, commit `cutpoints.json` and the *Frozen cut points*, then test once, checks and tables (AC-4, AC-5, AC-18)
-- [ ] Verify it: /check verify error analysis and statistics
-- [ ] Test it: /test error analysis and statistics
-- [ ] Review it (fresh model): /check review error analysis and statistics
-- [ ] Document it: /document error analysis and statistics
+- [x] Build it: /develop error analysis and statistics
+  - [x] Thin thread on val: inputs and hash checks, seed averaging, `cutpoints.json`, size strata, `run.json`, one table (AC-1 to AC-4, AC-7, AC-13 to AC-15, AC-17)
+  - [x] Widen: failure rates, empty truth, disagreement, worst subjects and summary, the count invariant (AC-6, AC-8 to AC-11)
+  - [x] Claim map, all tables, figure CSVs and pgfplots files (AC-12, AC-16)
+  - [x] Test guard, check script, toy truth and seal tests, `experiments/AGENTS.md` row (AC-5, AC-14, AC-18, AC-19)
+  - [x] Real runs: val, commit `cutpoints.json` and the *Frozen cut points*, then test once, checks and tables (AC-4, AC-5, AC-18)
+- [x] Verify it: /check verify error analysis and statistics
+- [x] Test it: /test error analysis and statistics
+- [x] Review it (fresh model): /check review error analysis and statistics
+- [x] Document it: /document error analysis and statistics
 
 ### 12. Thesis writing and reproducibility package · needs a decision (planned)
 The thesis chapters, each mapped to RQs, plus a package that rebuilds every number from scripts. Open: university template, and whether `writing/tables/` is committed once real results exist.
