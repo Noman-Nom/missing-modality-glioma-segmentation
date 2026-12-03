@@ -207,7 +207,7 @@ Done when: each claimed difference has a paired test with its method stated, and
   - [x] Claim map, all tables, figure CSVs and pgfplots files (AC-12, AC-16)
   - [x] Test guard, check script, toy truth and seal tests, `experiments/AGENTS.md` row (AC-5, AC-14, AC-18, AC-19)
   - [x] Real runs: val, commit `cutpoints.json` and the *Frozen cut points*, then test once, checks and tables (AC-4, AC-5, AC-18)
-- [ ] Verify it: /check verify error analysis and statistics
+- [x] Verify it: /check verify error analysis and statistics
 - [ ] Test it: /test error analysis and statistics
 - [ ] Review it (fresh model): /check review error analysis and statistics
 - [ ] Document it: /document error analysis and statistics
