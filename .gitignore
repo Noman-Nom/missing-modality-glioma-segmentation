@@ -36,6 +36,9 @@ results/*
 !results/.gitkeep
 # generated tables, rebuilt from results/ by make_table.py
 writing/tables/
+# generated figures, rebuilt from results/ by make_table.py
+writing/figures/*
+!writing/figures/.gitkeep
 writing/tracer/tracer.pdf
 writing/tracer/e2-preview.pdf
 
