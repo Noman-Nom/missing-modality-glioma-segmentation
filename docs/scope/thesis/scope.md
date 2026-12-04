@@ -26,7 +26,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 9  | Self-supervised pilot (E6), optional                 | Slice 5    | planned |
 | 10 | Cross-dataset evaluation (E7), only if independent   | Slice 5    | planned |
 | 11 | Error analysis and statistics                        | Slice 6    | done        |
-| 12 | Thesis writing and reproducibility package           | Slice 6    | planned |
+| 12 | Thesis writing and reproducibility package           | Slice 6    | in-progress |
 
 Priority if time is short: 0 to 7 and 11, 12. Features 8 to 10 are extensions.
 
@@ -212,8 +212,15 @@ Done when: each claimed difference has a paired test with its method stated, and
 - [x] Review it (fresh model): /check review error analysis and statistics
 - [x] Document it: /document error analysis and statistics
 
-### 12. Thesis writing and reproducibility package · needs a decision (planned)
-The thesis chapters, each mapped to RQs, plus a package that rebuilds every number from scripts. Open: university template, and whether `writing/tables/` is committed once real results exist.
+### 12. Thesis writing and reproducibility package (in-progress)
+The thesis chapters, each mapped to RQs, plus a package that rebuilds every number from scripts. Spec: [0008](../../specs/thesis/0008-thesis-writing-reproducibility/index.md). Code in `experiments/0009-thesis-build/`, thesis in `writing/thesis/`. Generated tables and figures stay gitignored (decided 2026-12-05). Open: university template (ask the supervisor).
 Done when: the thesis builds from generated tables and figures, and a clean checkout reproduces them.
 
-- [ ] Design it (spec): /architect thesis writing and reproducibility
+- [x] Design it (spec): /architect thesis writing and reproducibility
+- [ ] Build it: /develop thesis writing and reproducibility
+  - [ ] Thin thread: manifest, build, one table and one number, draft and final LaTeX, minimal check (AC-1 to AC-3, AC-6 to AC-8, AC-13)
+  - [ ] Full manifest and the results archive, pack and unpack (AC-1, AC-2, AC-4, AC-5)
+  - [ ] Full check, final mode, chapter skeleton, Russian abstract slot (AC-9, AC-10, AC-13, AC-14)
+  - [ ] CI draft build, ignores, records and the human clean clone run (AC-11, AC-12)
+- [ ] Verify it: /check verify thesis writing and reproducibility
+- [ ] Test it: /test thesis writing and reproducibility

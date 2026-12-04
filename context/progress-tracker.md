@@ -67,6 +67,7 @@
 - Spec 0007 `/check review` 2026-12-03 on Sonnet 5.5: Approve with nits, 0 blockers, 0 majors (`docs/reviews/2026-12-03-exp-error-analysis.md`, 66bb13b). `/debug` 2026-12-04 fixed the 3 minors in `error_analysis.py`: `cutpoints.json` is now written only after the AC-6 count check passes, so a failed val run leaves none behind; a NaN `true_ml` is refused (AC-1); `gt_empty` and `true_ml` must agree, 0 ml for empty truth and above 0 for a tumour (AC-2); the full grid per subject is proven by the existing rules, now stated in a comment. All three rules already held on the real evals, and `check_error_analysis.py` printed PASS on val and test after the fix (byte equal rerun, `cutpoints.json` unchanged). 4 regression tests, 122 in the file, 1066 fast tests pass. `/document` 2026-12-04: PR #15 body written. Next: push, CI green, merge PR #15.
 
 ## Next
+- Feature 12: spec 0008 written 2026-12-05 (`docs/specs/thesis/0008-thesis-writing-reproducibility/`, status Proposed), every recommended option taken, cross checked by a second model (28 gaps fixed). Next: `/develop thesis writing and reproducibility`, milestone 1 (thin thread). Ask the supervisor for the template.
 - Rerun `/check verify confirmation study` (spec 0006) after the stale test fix, then `/document`, then the results chapters (all numbers from `writing/tables/` and `results/`).
 - Supervisor reads the proposal; fill roll number.
 - Milestone 0: extract archives, inventory subjects, load a case from each dataset, confirm channel order, label values and alignment, record in `data/DATA.md`.
