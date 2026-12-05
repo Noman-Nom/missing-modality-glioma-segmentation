@@ -1,0 +1,4 @@
+# Thesis build (spec 0008, AC-6): XeLaTeX and biber, build files stay in this folder.
+$pdf_mode = 5;      # 5 = xelatex (preamble.tex uses fontspec)
+$bibtex_use = 2;    # run biber when the .bcf asks for it
+$biber = 'biber %O %S';

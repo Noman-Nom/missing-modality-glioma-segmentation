@@ -1,7 +1,7 @@
 # 0008. Thesis writing and reproducibility package: one manifest builds every table, figure and number, and a clean checkout rebuilds them
 
 **Date**: 2026-12-05
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

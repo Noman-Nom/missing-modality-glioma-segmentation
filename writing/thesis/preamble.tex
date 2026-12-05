@@ -1,0 +1,34 @@
+% Thesis preamble (spec 0008, AC-6, AC-7). All packages, fonts and layout live here and in
+% main.tex, so the university template replaces only these two files. Chapters hold no setup.
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric-comp]{biblatex}
+\addbibresource{../refs.bib}
+
+% Generated numbers (\res<name>), written by experiments/0009-thesis-build/build_assets.py.
+\IfFileExists{../tables/0009-numbers.tex}{\input{../tables/0009-numbers.tex}}{}
+
+% Draft mode (main.tex): a missing asset prints a box. Final mode (final.tex): it stops the build.
+\newcommand{\thesismissing}[1]{%
+  \ifdefined\thesisfinal
+    \PackageError{thesis}{Missing \detokenize{#1}}{}%
+  \else
+    \fbox{\ttfamily MISSING: \detokenize{#1}}%
+  \fi}
+% \resultinput{tables/<name>} or \resultinput{figures/<name>}, no extension.
+\newcommand{\resultinput}[1]{\IfFileExists{../#1.tex}{\input{../#1.tex}}{\thesismissing{#1}}}
+% \result{<name>} prints the generated number \res<name>.
+\newcommand{\result}[1]{\ifcsname res#1\endcsname\csname res#1\endcsname\else\thesismissing{#1}\fi}
+% \protocol{<value>} prints a value fixed before any result was seen (listed in assets.toml).
+\newcommand{\protocol}[1]{#1}
+
+\usepackage[hidelinks]{hyperref}

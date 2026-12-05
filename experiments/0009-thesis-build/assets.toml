@@ -1,0 +1,18 @@
+# Thesis asset manifest (spec 0008). build_assets.py runs the generators in file order, then
+# writes the [[number]] macros to writing/tables/0009-numbers.tex. Paths are repo relative.
+# {tables} and {figures} become the staging folders. Do not type a result anywhere else.
+
+[[generator]]
+id = "e1-baseline"
+script = "experiments/0003-baseline/make_table.py"
+args = ["--run", "results/0003-baseline/20261103-023817-f9b3afb6",
+        "--out", "{tables}/0003-baseline-val.tex"]
+outputs = ["tables/0003-baseline-val.tex"]
+
+# E1, seed averaged over the 3 confirmation seeds: mean_second of the E3-E1 row is the E1 arm.
+[[number]]
+name = "EoneValDiceWT"
+file = "results/0007-confirmation/compare-val/summary.csv"
+where = { family = "H3", metric = "dice", region = "WT", level = "complete", comparison = "E3-E1" }
+column = "mean_second"
+digits = 3

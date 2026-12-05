@@ -41,6 +41,9 @@ writing/figures/*
 !writing/figures/.gitkeep
 writing/tracer/tracer.pdf
 writing/tracer/e2-preview.pdf
+# thesis build (spec 0008): staging folders of build_assets.py, and the PDFs
+writing/.stage-*/
+writing/thesis/*.pdf
 
 # python
 __pycache__/
