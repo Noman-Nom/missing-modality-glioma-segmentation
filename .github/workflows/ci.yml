@@ -4,7 +4,6 @@ on: [push, pull_request]
 jobs:
   writing-pdf:
     runs-on: ubuntu-latest
-    if: hashFiles('writing/proposal/proposal.tex') != ''
     steps:
       - uses: actions/checkout@v4
       - name: Install TeX Live
@@ -25,7 +24,6 @@ jobs:
     # spec 0008, AC-11: draft build with no results/, missing assets show as boxes.
     # preamble.tex falls back to Liberation Serif, so no sed patch is needed here.
     runs-on: ubuntu-latest
-    if: hashFiles('writing/thesis/main.tex') != ''
     steps:
       - uses: actions/checkout@v4
       - name: Install TeX Live
@@ -42,7 +40,6 @@ jobs:
 
   python:
     runs-on: ubuntu-latest
-    if: hashFiles('pyproject.toml') != ''
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
