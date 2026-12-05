@@ -219,6 +219,7 @@ def main(argv=None):
     errors += replaced_problems(a.runs, dirs)
     new = {slot: d for slot, d in dirs.items() if slot[0] in NEW_ARMS}
     if not new and not errors:
+        errors += [f"{label(arm, 42)}: empty, the pilot slot" for arm in NEW_ARMS]
         errors.append("no filled slot of e8, e9 or e3x to check")
     floor = best_score_min()
     for (arm, seed), run_dir in sorted(new.items()):

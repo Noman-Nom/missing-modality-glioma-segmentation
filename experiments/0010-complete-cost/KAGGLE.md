@@ -135,16 +135,17 @@ OUT = "/kaggle/working/results/0010-complete-cost"
 sh(f"uv run python experiments/0010-complete-cost/memory_test.py --out {OUT}")
 ```
 
-It runs 200 training steps of `e8.toml` with the teacher bound, as `train.py` binds it. The last 2 lines give the peak reserved VRAM, the seconds per iteration and the projected training hours, then `MEASURED`. It is a measure, not a gate: no laptop limit applies on the T4 (ADR 0002). It fails only on out of memory or with no GPU. Paste the 2 lines into the main chat, and we copy them into the table below.
+It runs 200 training steps of `e8.toml` with the teacher bound, as `train.py` binds it, then a val phase on the 2 largest val cases with the teacher still in memory. The last 2 lines give the peak reserved VRAM, the seconds per iteration, the val seconds per case and the projected training plus val hours, then `MEASURED`. It is a measure, not a gate: no laptop limit applies on the T4 (ADR 0002). It fails only on out of memory or with no GPU. Paste the 2 lines into the main chat, and we copy them into the table below.
 
 | Measure | Value |
 |---|---|
 | Peak reserved VRAM | not measured yet |
 | Seconds per iteration | not measured yet |
-| Projected training hours (40000 iterations) | not measured yet |
+| Val seconds per case | not measured yet |
+| Projected training plus val hours (40000 iterations, 10 val points) | not measured yet |
 | GPU, commit, date | not measured yet |
 
-If the projected hours plus about 1.5 h of setup are over about 11 h, E8 training will not fit one 12 h session. Bring that to the main chat before step 3. A resume (below) still works, but each resume reseeds the loader and is counted.
+If the projected training plus val hours, plus about 1.5 h of setup and caching, are over about 11 h, E8 training will not fit one 12 h session. Bring that to the main chat before step 3. A resume (below) still works, but each resume reseeds the loader and is counted.
 
 ## Step 2: E9 and E3x at seed 42 (one notebook each, about 2.5 h)
 

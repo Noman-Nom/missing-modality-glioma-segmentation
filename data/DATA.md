@@ -55,6 +55,7 @@ Source: `experiments/0000-data-audit/`, output `results/0000-data-audit/cases.cs
 - **What.** One file, `confirmation-test.tar.bin`: an uncompressed tar of `runs/<run id>/` (`config.toml`, `run.json`, `metrics_val.csv` and `checkpoints/best.pt` for each of the 12 models), `evals/<run id>-val/` for each of the 12, `compare-val/run.json` and `compare-val/preflight.json`. The notebook unpacks it into `/kaggle/working/confirmation/`, because `/kaggle/input` is read only and the sweep writes beside the val eval.
 - **Why a tar.** The same reason as the two above. The test gate proves through `source_best_sha256` that each `best.pt` came through byte equal.
 - **What it holds.** Model weights, case IDs with their scores, and no images. The BraTS terms still to confirm above apply here too.
+- **Reused (2026-12-06, spec 0009).** The pilot notebooks of `experiments/0010-complete-cost/KAGGLE.md` attach it again, only to copy the 6 E1 and E3 runs (`runs/<run id>/`) as the E8 teacher and the E9 and E3x start models. Each `best.pt` is checked against the laptop sha256. Its val evals and val compare record are not read, and it holds no test number.
 
 ## Thesis results archive on Kaggle (for the thesis rebuild, spec 0008, ADR 0002)
 

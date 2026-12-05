@@ -356,7 +356,9 @@ def test_no_filled_new_slot_fails(world, capsys):
     world.manifest.write_text(world.manifest.read_text().replace(
         '"results/0010-complete-cost/runs/e9-run"', '""'))
     assert chk.main(world.argv) == 1
-    assert "no filled slot" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "no filled slot" in out
+    assert all(f"{arm} seed42: empty" in out for arm in ("e8", "e9", "e3x"))
 
 
 # covers: AC-1, AC-5: the committed tomls are the AC-1 configs
