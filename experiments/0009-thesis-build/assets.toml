@@ -9,6 +9,70 @@ args = ["--run", "results/0003-baseline/20261103-023817-f9b3afb6",
         "--out", "{tables}/0003-baseline-val.tex"]
 outputs = ["tables/0003-baseline-val.tex"]
 
+# E2 has val outputs only: its test pass is part of the 0007 confirmation outputs (spec 0006).
+[[generator]]
+id = "e2-missing-val"
+script = "experiments/0004-missing-eval/make_table.py"
+args = ["--eval", "results/0004-missing-eval/20261103-023817-f9b3afb6-val", "--out-dir", "{tables}"]
+outputs = ["tables/0004-missing-eval-val-dice.tex",
+           "tables/0004-missing-eval-val-hd95.tex",
+           "tables/0004-missing-eval-val-marginal.tex",
+           "tables/0004-missing-eval-val-heatmap.tex"]
+
+[[generator]]
+id = "confirm-val"
+script = "experiments/0007-confirmation/make_table.py"
+args = ["--compare", "results/0007-confirmation/compare-val", "--out-dir", "{tables}"]
+outputs = ["tables/0007-confirmation-val-summary.tex",
+           "tables/0007-confirmation-val-cost.tex",
+           "tables/0007-confirmation-val-exposure.tex",
+           "tables/0007-confirmation-val-patterns-dice.tex",
+           "tables/0007-confirmation-val-patterns-hd95.tex",
+           "tables/0007-confirmation-val-seeds.tex",
+           "tables/0007-confirmation-val-volume.tex"]
+
+[[generator]]
+id = "confirm-test"
+script = "experiments/0007-confirmation/make_table.py"
+args = ["--compare", "results/0007-confirmation/compare-test", "--out-dir", "{tables}"]
+outputs = ["tables/0007-confirmation-test-summary.tex",
+           "tables/0007-confirmation-test-cost.tex",
+           "tables/0007-confirmation-test-exposure.tex",
+           "tables/0007-confirmation-test-patterns-dice.tex",
+           "tables/0007-confirmation-test-patterns-hd95.tex",
+           "tables/0007-confirmation-test-seeds.tex",
+           "tables/0007-confirmation-test-volume.tex"]
+
+[[generator]]
+id = "error-val"
+script = "experiments/0008-error-analysis/make_table.py"
+args = ["--fold", "val", "--run", "results/0008-error-analysis/val", "--out-dir", "{tables}", "--fig-dir", "{figures}"]
+outputs = ["tables/0008-error-analysis-val-size.tex",
+           "tables/0008-error-analysis-val-failure.tex",
+           "tables/0008-error-analysis-val-empty.tex",
+           "tables/0008-error-analysis-val-disagree.tex",
+           "tables/0008-error-analysis-val-worst-summary.tex",
+           "tables/0008-error-analysis-val-claims.tex",
+           "figures/0008-error-analysis-val-size.csv",
+           "figures/0008-error-analysis-val-size.tex",
+           "figures/0008-error-analysis-val-failure.csv",
+           "figures/0008-error-analysis-val-failure.tex"]
+
+[[generator]]
+id = "error-test"
+script = "experiments/0008-error-analysis/make_table.py"
+args = ["--fold", "test", "--run", "results/0008-error-analysis/test", "--out-dir", "{tables}", "--fig-dir", "{figures}"]
+outputs = ["tables/0008-error-analysis-test-size.tex",
+           "tables/0008-error-analysis-test-failure.tex",
+           "tables/0008-error-analysis-test-empty.tex",
+           "tables/0008-error-analysis-test-disagree.tex",
+           "tables/0008-error-analysis-test-worst-summary.tex",
+           "tables/0008-error-analysis-test-claims.tex",
+           "figures/0008-error-analysis-test-size.csv",
+           "figures/0008-error-analysis-test-size.tex",
+           "figures/0008-error-analysis-test-failure.csv",
+           "figures/0008-error-analysis-test-failure.tex"]
+
 # E1, seed averaged over the 3 confirmation seeds: mean_second of the E3-E1 row is the E1 arm.
 [[number]]
 name = "EoneValDiceWT"

@@ -34,6 +34,8 @@ mlruns/
 runs/
 results/*
 !results/.gitkeep
+# thesis results archive (spec 0008, AC-4): private, never in git
+*.tar.bin
 # generated tables, rebuilt from results/ by make_table.py
 writing/tables/
 # generated figures, rebuilt from results/ by make_table.py
