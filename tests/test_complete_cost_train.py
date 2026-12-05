@@ -314,3 +314,21 @@ def test_the_real_manifest_names_the_sources():
     runs = tomllib.loads(cc_train.CONFIRM_RUNS.read_text())
     for arm in ("e1", "e3"):
         assert all(runs[arm][f"seed{s}"] for s in (42, 43, 44))
+
+
+# covers: AC-5, AC-7. The unchanged E1 evaluate.py and the sealed E2 sweep accept a run folder
+# whose config holds [distill] or [finetune] and which holds source.json.
+@pytest.mark.parametrize("arm", ["e8", "e9"])
+def test_the_unchanged_eval_scripts_accept_an_arm_run(src, arm, tmp_path):
+    evaluate = load(E1, "evaluate")
+    sweep = load(REPO / "experiments" / "0004-missing-eval", "evaluate")
+    assert cc_train.main(src.argv(arm)) == 0
+    run = only_run(src.out)
+    assert evaluate.main(["--run", str(run), "--device", "cpu"]) == 0
+    with open(run / "metrics_val.csv", newline="") as f:
+        assert len(list(csv.DictReader(f))) == len(src.setup.val) * 3
+    out = tmp_path / "evals"
+    assert sweep.main(["--run", str(run), "--fold", "val", "--out", str(out), "--device", "cpu",
+                       "--quick"]) == 0
+    (ev,) = out.iterdir()
+    assert load_run(ev)["status"] == "ok"
