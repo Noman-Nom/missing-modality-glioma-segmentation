@@ -12,7 +12,7 @@ This file is spec 0008, AC-12. It shows how you can rebuild every table, figure 
 
 ## Part 1: pack and upload the archive (once, on the laptop that holds `results/`)
 
-We recommend doing this from a clean `main` after the thesis build branch is merged.
+Packing reads only `results/`, which git does not track, so any checkout of this repo with `experiments/0009-thesis-build/` works.
 
 ```bash
 export UV_PROJECT_ENVIRONMENT=$HOME/.venvs/qarar-research UV_LINK_MODE=copy
@@ -30,7 +30,7 @@ The archive holds no weights and no images, but it does hold case IDs with their
 Run this in a new folder, not in your working checkout.
 
 ```bash
-git clone <repo url> thesis-check && cd thesis-check
+git clone --branch feat/thesis-build <repo url> thesis-check && cd thesis-check   # drop --branch once merged
 export UV_PROJECT_ENVIRONMENT=$HOME/.venvs/qarar-research UV_LINK_MODE=copy
 uv sync --frozen
 kaggle datasets download muhammadnomanned/brats-thesis-results -p ../thesis-archive --unzip
