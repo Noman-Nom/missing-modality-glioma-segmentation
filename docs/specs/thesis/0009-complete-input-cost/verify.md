@@ -29,3 +29,15 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] A copy of `e8.toml` with `alpha = 0` → same `train_log.csv` losses as an E3 quick run at seed 42 → AC-2 (alpha row)
 - [ ] `iterations`, `val_every`, `warmup`, `lr` in a full E9 or E3x run's `config.toml` → 8000, 1000, 200, 1e-4, and `val_log.csv` has 8 val points → AC-1 (iterations, lr, warmup row)
 - [ ] `git diff --quiet prereg-v1 HEAD -- <SEALED_FILES>` → exit 0 → AC-11
+
+## Milestone 2, selection thread (added 2026-12-06 by /develop)
+- [ ] `uv run pytest -q tests/test_complete_cost_select.py` → 44 passed → AC-5, AC-6, AC-8, AC-13, AC-28
+- [ ] `uv run python experiments/0010-complete-cost/check_complete_cost.py --runs experiments/0010-complete-cost/runs.toml` on today's manifest → exit 1, one line per empty pilot slot (`e8 seed42: empty`, `e9 …`, `e3x …`) → AC-5, AC-13
+- [ ] `uv run python experiments/0010-complete-cost/select.py --runs experiments/0010-complete-cost/runs.toml` today → exit 2, the 3 empty pilot slots named, `nothing written`, no `results/0010-complete-cost/selection.json` → AC-8
+- [ ] Edit `select.py` without committing, run it → exit 2 `uncommitted changes`, and no eval is opened (the test `test_an_uncommitted_rule_reads_no_eval` proves the second part) → AC-8 (rule in git first)
+- [ ] Floor and tie widths: `FLOOR = 0.015`, `TIE = 0.002` in `select.py`; a toy arm `TIE / 2` below the best picks the cheaper arm, `2 * TIE` below picks the higher one; an arm at exactly E3 on `complete_tcet` is not eligible → AC-8 (floor and tie row)
+- [ ] Comparator evals: E1 and E3 seed 42 come from `results/0007-confirmation/evals/` (found, pass `check_rules`, 114 subjects); a same named eval in `results/0010-complete-cost/evals/` wins over the 0007 one → AC-7, AC-8 (comparator row)
+- [ ] `experiments/0010-complete-cost/runs.toml` `[e1]` and `[e3]` equal `experiments/0007-confirmation/runs.toml`; changing one path makes `check_complete_cost.py` print `[e1] differs` → AC-13
+- [ ] Kaggle step 1: `memory_test.py` on the T4 → `MEASURED`, peak VRAM, s/iter, val s/case and projected hours copied into the KAGGLE.md table before the pilot → AC-28
+- [ ] Kaggle cell 2 of every pilot notebook → 6 lines `ok`: each E1 and E3 `best.pt` copied from `brats-confirmation-test` matches the sha256 pinned from the laptop copy, so `source.json` will pass `check_complete_cost.py` → AC-4, AC-5 (teacher and start weights row)
+- [ ] After the pilot: `check_complete_cost.py` → `PASS: 3 run(s) checked`; `select.py` twice → byte identical `selection.json` (`sha256sum`), committed as `experiments/0010-complete-cost/selection.json` → AC-5, AC-7, AC-8
