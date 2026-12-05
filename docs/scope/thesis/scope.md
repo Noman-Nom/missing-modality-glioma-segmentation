@@ -26,7 +26,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 9  | Self-supervised pilot (E6), optional                 | Slice 5    | planned |
 | 10 | Cross-dataset evaluation (E7), only if independent   | Slice 5    | planned |
 | 11 | Error analysis and statistics                        | Slice 6    | done        |
-| 12 | Thesis writing and reproducibility package           | Slice 6    | in-progress |
+| 12 | Thesis writing and reproducibility package           | Slice 6    | done        |
 
 Priority if time is short: 0 to 7 and 11, 12. Features 8 to 10 are extensions.
 
@@ -212,7 +212,7 @@ Done when: each claimed difference has a paired test with its method stated, and
 - [x] Review it (fresh model): /check review error analysis and statistics
 - [x] Document it: /document error analysis and statistics
 
-### 12. Thesis writing and reproducibility package (in-progress)
+### 12. Thesis writing and reproducibility package (done)
 The thesis chapters, each mapped to RQs, plus a package that rebuilds every number from scripts. Spec: [0008](../../specs/thesis/0008-thesis-writing-reproducibility/index.md). Code in `experiments/0009-thesis-build/`, thesis in `writing/thesis/`. Generated tables and figures stay gitignored (decided 2026-12-05). Open: university template (ask the supervisor).
 Done when: the thesis builds from generated tables and figures, and a clean checkout reproduces them.
 
@@ -223,4 +223,4 @@ Done when: the thesis builds from generated tables and figures, and a clean chec
   - [x] Full check, final mode, chapter skeleton, Russian abstract slot (AC-9, AC-10, AC-13, AC-14)
   - [x] CI draft build, ignores, records and the clean clone run (AC-11, AC-12; run by Claude at the human's request 2026-12-05)
 - [x] Verify it: /check verify thesis writing and reproducibility
-- [ ] Test it: /test thesis writing and reproducibility
+- [x] Test it: /test thesis writing and reproducibility

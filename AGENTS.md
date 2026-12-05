@@ -18,6 +18,7 @@ Tracer Bullet: one thin thread through every layer (data, model, evaluation, wri
 
     cd writing/proposal && latexmk -xelatex proposal.tex   # build the proposal PDF
     latexmk -C                                             # clean build files (same folder)
+    cd writing/thesis && latexmk -xelatex main.tex         # thesis draft (final.tex for the final; see writing/AGENTS.md)
     uv run pytest -q                                       # fast tests (repo root; slow ones skipped)
     uv run pytest -m slow -q                               # slow and GPU tests (the human runs these)
     uv run ruff check .                                    # lint

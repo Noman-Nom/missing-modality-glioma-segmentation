@@ -5,6 +5,7 @@
 - `tracer/tracer.tex` is the tracer bullet stub; it only shows a generated table builds. Build: `cd writing/tracer && latexmk -xelatex tracer.tex`.
 - `tables/` holds LaTeX tables written by `experiments/*/make_table.py`. Never edit them by hand.
 - `thesis/` is the thesis (spec 0008). Build: `cd writing/thesis && latexmk -xelatex main.tex` (draft: a missing asset shows a `MISSING:` box) or `final.tex` (final: a missing asset stops the build). All packages, fonts and layout live in `main.tex` and `preamble.tex` only, so the university template (still unknown, ask) replaces just those two files.
+- Fonts: a document CI builds asks for Times New Roman or Arial only inside `\IfFontExistsTF` with a Liberation fallback (the runner has no Microsoft fonts); `tests/test_writing_fonts.py` checks it.
 - Chapters in `thesis/chapters/`. The first line of each is its RQ tag, checked by `check_thesis.py`:
 
   | File | Content | First line |
