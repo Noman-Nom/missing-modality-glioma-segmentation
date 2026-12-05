@@ -2,7 +2,7 @@
 
 This file is spec 0008, AC-12. It shows how you can rebuild every table, figure and number in the thesis from a fresh clone plus the private results archive. The build only runs `make_table.py` on saved run outputs. It trains nothing and evaluates nothing (AC-13).
 
-**Nothing here is a result.** The record table at the end stays empty until you have done the clean clone run once.
+**Nothing here is a result.** The record table at the end lists each clean clone run.
 
 ## What you need
 
@@ -52,4 +52,4 @@ Fill one row per clean clone run. The hash is the one `pack_results.py` printed 
 
 | Date | Commit | Archive sha256 | Size (bytes) | `check_thesis.py` | Final PDF |
 |---|---|---|---|---|---|
-| not run yet | | | | | |
+| 2026-12-05 (run by Claude at the human's request) | `6a4c62c` | `7c6cce9c8799b1e4ef91aae743f0bf54a4314535bfef3d23945d4b1757e7a0ce` | 94597120 | `PASS` (exit 0) | `final.pdf`, 12 pages, latexmk exit 0 |

@@ -58,7 +58,7 @@ Source: `experiments/0000-data-audit/`, output `results/0000-data-audit/cases.cs
 
 ## Thesis results archive on Kaggle (for the thesis rebuild, spec 0008, ADR 0002)
 
-- **Where.** Private Kaggle dataset `muhammadnomanned/brats-thesis-results` (spec 0008, AC-4 and AC-12). **Not uploaded yet**: the human packs and uploads it by the steps in `experiments/0009-thesis-build/REPRODUCE.md`, part 1, then records here the date, the size and that `isPrivate` is true. Never make it public.
+- **Where.** Private Kaggle dataset `muhammadnomanned/brats-thesis-results` (spec 0008, AC-4 and AC-12). Uploaded 2026-12-05 by Claude at the human's request, by the steps in `experiments/0009-thesis-build/REPRODUCE.md`, part 1: 94597120 bytes, sha256 `7c6cce9c…a0ce`, and `kaggle datasets metadata` reports `isPrivate: true`. Never make it public.
 - **What.** One file, `thesis-results.tar.bin`: a deterministic uncompressed tar of `results/` made by `pack_results.py`, with `MANIFEST.sha256` first. It leaves out every `checkpoints/` folder, every `*.pt` file and `__pycache__`. Its `sha256` goes in the record table of `REPRODUCE.md`.
 - **Why a tar.** The same reason as the BraTS tar above: Kaggle leaves a `.tar.bin` as one unopened file.
 - **What it holds.** Run configs, logs, per case scores with case IDs, and summary CSV and JSON files. No model weights and no images. The thesis PDF shows only aggregate numbers, and `check_thesis.py` fails on any case ID in the thesis sources or generated assets.

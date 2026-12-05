@@ -217,10 +217,10 @@ The thesis chapters, each mapped to RQs, plus a package that rebuilds every numb
 Done when: the thesis builds from generated tables and figures, and a clean checkout reproduces them.
 
 - [x] Design it (spec): /architect thesis writing and reproducibility
-- [ ] Build it: /develop thesis writing and reproducibility
+- [x] Build it: /develop thesis writing and reproducibility
   - [x] Thin thread: manifest, build, one table and one number, draft and final LaTeX, minimal check (AC-1 to AC-3, AC-6 to AC-8, AC-13)
   - [x] Full manifest and the results archive, pack and unpack (AC-1, AC-2, AC-4, AC-5)
   - [x] Full check, final mode, chapter skeleton, Russian abstract slot (AC-9, AC-10, AC-13, AC-14)
-  - [ ] CI draft build, ignores, records and the human clean clone run (AC-11, AC-12)
-- [ ] Verify it: /check verify thesis writing and reproducibility
+  - [x] CI draft build, ignores, records and the clean clone run (AC-11, AC-12; run by Claude at the human's request 2026-12-05)
+- [x] Verify it: /check verify thesis writing and reproducibility
 - [ ] Test it: /test thesis writing and reproducibility
