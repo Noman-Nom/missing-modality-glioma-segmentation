@@ -83,7 +83,13 @@ def load_manifest(path):
         d = n["digits"]
         if not isinstance(d, int) or isinstance(d, bool) or not 0 <= d <= 6:
             raise BuildError(f"number {n['name']}: digits must be an integer 0 to 6")
-    return {"generator": gens, "number": nums, "protocol": data.get("protocol", [])}
+    protocol = data.get("protocol", [])
+    for p in protocol:
+        for key in ("value", "source"):
+            if not isinstance(p.get(key), str) or not p[key].strip():
+                raise BuildError(f"protocol {p.get('value', '?')!r}: {key} must be non empty "
+                                 "text (AC-10)")
+    return {"generator": gens, "number": nums, "protocol": protocol}
 
 
 def format_number(x, digits):
