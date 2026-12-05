@@ -21,7 +21,7 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - Human run ACs, checked from records after the runs: AC-6, AC-7, AC-9, AC-10, AC-21, AC-22, AC-26.
 
 ## Milestone 1, training thread (added 2026-12-06 by /develop)
-- [ ] `uv run pytest -q tests/test_complete_cost_train.py` → 26 passed → AC-1 to AC-4, AC-5 (eval scripts accept arm runs)
+- [ ] `uv run pytest -q tests/test_complete_cost_train.py` → 30 passed → AC-1 to AC-4, AC-5 (eval scripts accept arm runs)
 - [ ] `uv run python experiments/0010-complete-cost/train.py --config experiments/0010-complete-cost/<e8|e9|e3x>.toml --quick --out <scratch>` for each arm → `status ok`, 10 iterations → AC-28 (quick part)
 - [ ] E8 quick run `source.json` → `arm` `e1`, `role` `teacher`, `run_id` `20261103-023817-f9b3afb6`, `best_sha256` equal to `sha256sum` of that run's `checkpoints/best.pt` → AC-4 (teacher weights row)
 - [ ] E9 and E3x quick runs → `source.json` names the E3 seed 42 run, role `init`; best val score near 0.7 at step 5, while E8 from scratch is near 0 → AC-3 (start weights row)
