@@ -3,8 +3,9 @@
 
 \usepackage[a4paper,margin=2.4cm,headheight=24pt,headsep=12pt]{geometry}
 \usepackage{fontspec}
-\setmainfont{Times New Roman}
-\newfontfamily\headfont{Arial}
+% Liberation fonts stand in when the Microsoft fonts are absent (CI runner)
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}
+\IfFontExistsTF{Arial}{\newfontfamily\headfont{Arial}}{\newfontfamily\headfont{Liberation Sans}}
 \usepackage{microtype}
 \usepackage{setspace}
 \setstretch{1.15}

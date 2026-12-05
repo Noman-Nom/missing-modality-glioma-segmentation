@@ -12,5 +12,5 @@ Run from the repo root. Each step names the AC it proves.
 8. `unpack_results.py` into a scratch `--results` folder with the right hash exits 0; with one wrong hex digit exits 1. (AC-5)
 9. CI `thesis-draft` job is green on the branch. (AC-11)
 10. Every `script` in `assets.toml` has basename `make_table.py`, and `grep -n -- '--open-test\|--rerun-reason' experiments/0009-thesis-build/assets.toml` prints nothing. (AC-13)
-11. `main.tex` has `\russianabstractfalse`; `chapters/00-abstract-ru.tex` holds only its tag and a comment. (AC-14)
+11. `main.tex` has `\newif\ifrussianabstract`, left false (no `\russianabstracttrue`), and inputs `chapters/00-abstract-ru.tex` only when it is true; `chapters/00-abstract-ru.tex` holds only its tag and a comment. (AC-14)
 12. The human's clean clone run of `REPRODUCE.md` is recorded with date, commit and archive `sha256`. (AC-12)

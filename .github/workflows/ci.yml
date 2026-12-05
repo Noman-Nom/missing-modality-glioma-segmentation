@@ -10,11 +10,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-bibtex-extra biber latexmk fonts-liberation fonts-dejavu fonts-crosextra-carlito
-      - name: Build proposal (Liberation Serif stands in for Times New Roman)
+      - name: Build proposal (proposal.tex falls back to Liberation fonts)
         working-directory: writing/proposal
-        run: |
-          sed -i 's/\\setmainfont{Times New Roman}/\\setmainfont{Liberation Serif}/' proposal.tex
-          latexmk -xelatex -interaction=nonstopmode -halt-on-error proposal.tex
+        run: latexmk -xelatex -interaction=nonstopmode -halt-on-error proposal.tex
       - uses: actions/upload-artifact@v4
         with:
           name: proposal-pdf
