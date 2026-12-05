@@ -1,7 +1,7 @@
 # 0009. Remove the complete input cost: a val only pilot of three remedies, then a second preregistered test look
 
 **Date**: 2026-12-05
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

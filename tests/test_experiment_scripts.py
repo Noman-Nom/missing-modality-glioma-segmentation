@@ -23,7 +23,7 @@ def test_every_experiment_folder_has_scripts():
                                              "0002-tracer-bullet",
                                              "0003-baseline", "0004-missing-eval",
                                              "0005-strategies", "0007-confirmation",
-                                             "0008-error-analysis"}
+                                             "0008-error-analysis", "0010-complete-cost"}
 
 
 # covers: AC-10. The working directory is an empty folder, so a script that reads
