@@ -182,7 +182,7 @@ Done when: `prereg-v2` is public before any test look, the chosen strategy is tr
 - [x] Design it (spec): /architect remove the complete input cost
 - [ ] Build it: /develop remove the complete input cost
   - [x] Training thread: `init_state`, distillation hook, `train.py`, the E8, E9 and E3x configs, `source.json`, quick runs (AC-1 to AC-4, AC-28)
-  - [ ] Selection thread: `select.py`, `check_complete_cost.py`, `runs.toml`, pilot steps in `KAGGLE.md` (AC-5 to AC-8, AC-13)
+  - [x] Selection thread: `select.py`, `check_complete_cost.py`, `runs.toml`, pilot steps in `KAGGLE.md` (AC-5 to AC-8, AC-13)
   - [ ] Human run: the seed 42 pilot and `selection.json` (AC-7, AC-8)
   - [ ] Second look path: `compare_v2.py`, `open_test.py` gate and proof, tables, records (AC-9, AC-11, AC-12, AC-14 to AC-25, AC-27, AC-29)
   - [ ] Human runs: proof, `prereg-v2` tag, seeds 43 and 44, val compare, preflight, test look (AC-10, AC-22, AC-24, AC-26)
