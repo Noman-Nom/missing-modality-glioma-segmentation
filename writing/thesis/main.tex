@@ -1,0 +1,29 @@
+% Thesis root (spec 0008). Draft: latexmk -xelatex main.tex. Final mode: latexmk -xelatex final.tex
+% Until the university template arrives, only this file and preamble.tex hold class and layout.
+\documentclass[12pt,a4paper]{report}
+\input{preamble}
+
+% AC-14: set true only when the supervisor confirms a Russian abstract is required.
+\newif\ifrussianabstract
+
+\begin{document}
+
+\input{chapters/00-abstract}
+\ifrussianabstract\input{chapters/00-abstract-ru}\fi
+\tableofcontents
+
+\input{chapters/01-introduction}
+\input{chapters/02-background}
+\input{chapters/03-methods}
+\input{chapters/04-results-rq1}
+\input{chapters/05-results-rq2}
+\input{chapters/06-error-analysis}
+\input{chapters/07-discussion}
+\input{chapters/08-conclusion}
+
+\appendix
+\input{chapters/A-reproducibility}
+
+\printbibliography
+
+\end{document}
