@@ -56,6 +56,14 @@ Source: `experiments/0000-data-audit/`, output `results/0000-data-audit/cases.cs
 - **Why a tar.** The same reason as the two above. The test gate proves through `source_best_sha256` that each `best.pt` came through byte equal.
 - **What it holds.** Model weights, case IDs with their scores, and no images. The BraTS terms still to confirm above apply here too.
 
+## Thesis results archive on Kaggle (for the thesis rebuild, spec 0008, ADR 0002)
+
+- **Where.** Private Kaggle dataset `muhammadnomanned/brats-thesis-results` (spec 0008, AC-4 and AC-12). **Not uploaded yet**: the human packs and uploads it by the steps in `experiments/0009-thesis-build/REPRODUCE.md`, part 1, then records here the date, the size and that `isPrivate` is true. Never make it public.
+- **What.** One file, `thesis-results.tar.bin`: a deterministic uncompressed tar of `results/` made by `pack_results.py`, with `MANIFEST.sha256` first. It leaves out every `checkpoints/` folder, every `*.pt` file and `__pycache__`. Its `sha256` goes in the record table of `REPRODUCE.md`.
+- **Why a tar.** The same reason as the BraTS tar above: Kaggle leaves a `.tar.bin` as one unopened file.
+- **What it holds.** Run configs, logs, per case scores with case IDs, and summary CSV and JSON files. No model weights and no images. The thesis PDF shows only aggregate numbers, and `check_thesis.py` fails on any case ID in the thesis sources or generated assets.
+- **Shared with.** Nobody. Sharing it with an examiner needs a new decision recorded here first, after the BraTS terms above are confirmed.
+
 ## Splits (experiment 0001)
 
 `data/splits/splits.csv` (committed, IDs only). It holds all 1251 labelled training cases (`N_LABELLED_CASES` in `check_splits.py`). Seed 42, subject level, stratified by subject WT-volume tertile x any-empty-ET. The 219 official validation cases have no labels and are not used for scores.

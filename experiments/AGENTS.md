@@ -21,6 +21,7 @@ Python 3, PyTorch, MONAI, NiBabel, NumPy, SciPy, pandas. 4 GB GPU: patch trainin
 Run from the repo root. Each script's docstring holds its exact run line.
 - Tracer (0002): `uv run python experiments/0002-tracer-bullet/train.py [--quick]`, then `evaluate.py --run <dir>`, `make_table.py --run <dir>`, `check_tracer.py <dir>`.
 - Error analysis (0008): `error_analysis.py --fold val`, commit `cutpoints.json`, then `--fold test` once (refused unless the file is committed, clean and equal to val), then `check_error_analysis.py --fold <fold>` and `make_table.py --fold <fold>`. A finished folder needs `--rerun-reason`.
+- Thesis build (0009): `build_assets.py [--only <id>]` rebuilds `writing/tables/` and `writing/figures/` from `assets.toml`, then `check_thesis.py [--final]`. A new table, figure or number is a new `assets.toml` entry, never a hand edit. `pack_results.py` and `unpack_results.py` move `results/` (no weights) as one private archive; the clean clone steps are in `0009-thesis-build/REPRODUCE.md`.
 - Checks: `check_audit.py`, `check_splits.py`, `check_tracer.py` in each experiment folder.
 - Split reproduce check: `make_splits.py --out <tmp>/splits.csv`, then `check_splits.py --compare <tmp>/splits.csv`. Never regenerate over `data/splits/splits.csv`.
 - Tests import `common` because `pyproject.toml` puts `experiments/` on the pytest path.
@@ -50,6 +51,7 @@ Folder numbers are build order. E numbers (E0 to E7, defined in `context/project
 | E4 | Modality dropout plus presence indicator | `0005-strategies` |
 | E3b | Exposure: half of training on complete input, on the E3 base | `0007-confirmation` |
 | none | Error analysis of E1, E3, E4 and E3b (descriptive, exploratory; spec 0007) | `0008-error-analysis` |
+| none | Thesis build: rebuilds every thesis table, figure and number from `results/` (trains and evaluates nothing; spec 0008) | `0009-thesis-build` |
 | E5 to E7 | Extensions | folder added here when built |
 | none | Infrastructure: subject level split | `0001-splits` |
 | none | Infrastructure: tracer bullet | `0002-tracer-bullet` |
