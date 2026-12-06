@@ -307,6 +307,12 @@ def test_e3_minus_e1_matches_compare_seeds():
     for old, new in zip(old_lines, new_lines, strict=True):
         assert word(old) == word(new)
         assert old.split("mean_diff=", 1)[1] == new.split("mean_diff=", 1)[1]
+    old_seeds, new_seeds = cs.per_seed_rows(old_frames), cv.per_seed_rows(frames, "e3")
+    for g in REGIONS:
+        for level in ("complete", "incomplete"):
+            for floor in (-0.015, 0.0, 0.01):
+                assert (cv.seeds_above(new_seeds, g, "X-E1", level, floor)
+                        == cs.seeds_above(old_seeds, g, "E3-E1", level, floor))
 
 
 # covers: AC-29, the copied protocol hash is the sealed one and today's
