@@ -53,3 +53,10 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] E3 minus E1 through `compare_v2.py` gives the same words and numbers as the `compare_seeds.py` H3a lines, and the same `seeds_above` counts → AC-15, AC-29
 - [ ] `make_table.py` on a toy compare → 4 tables, each caption starts with `Development fold, not a test result.` (or the prereg-v2 test sentence); `status` not `ok` → exit 1, no table written → AC-20
 - [ ] `git diff --quiet prereg-v1 HEAD -- <SEALED_FILES>` → exit 0 → AC-11
+
+## Amendment 2026-12-06 (AC-9, AC-12, AC-14, AC-21, AC-22)
+- [ ] `compare_v2.py --fold val` with no committed `experiments/0010-complete-cost/selection.json`, then with `chosen: "none"`, then with `chosen: "e7"` → exit 2 each time, nothing written → AC-14
+- [ ] A toy manifest with `[e8] seed43` filled while `chosen` is `e9` → exit 2, `did not go on` → AC-9, AC-14
+- [ ] Toy evals at 3 seeds → `per_seed.csv` has rows with seed `43+44` for every AC-16 contrast, each equal to the mean over seeds 43 and 44 only; the seeds table of `make_table.py` shows them → AC-9, AC-20
+- [ ] After build step 5: `SEALED_V2` is exactly the 11 file tuple of AC-12, in order, and a one byte change to any of the five new entries (`check_complete_cost.py`, `0003-baseline/check_baseline.py`, `0005-strategies/e3.toml`, `0003-baseline/config.toml`, `selection.json`) moves `compare_hash_v2()`; an edited `selection.json` after a toy `prereg-v2` tag is refused by the gate → AC-12
+- [ ] Before the tag: `results/0010-complete-cost/compare-val/run.json` does not exist yet, so no stored `compare_hash_v2` predates the new seal → AC-12, AC-21
