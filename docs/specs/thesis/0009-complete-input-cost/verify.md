@@ -41,3 +41,15 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] Kaggle step 1: `memory_test.py` on the T4 → `MEASURED`, peak VRAM, s/iter, val s/case and projected hours copied into the KAGGLE.md table before the pilot → AC-28
 - [ ] Kaggle cell 2 of every pilot notebook → 6 lines `ok`: each E1 and E3 `best.pt` copied from `brats-confirmation-test` matches the sha256 pinned from the laptop copy, so `source.json` will pass `check_complete_cost.py` → AC-4, AC-5 (teacher and start weights row)
 - [ ] After the pilot: `check_complete_cost.py` → `PASS: 3 run(s) checked`; `select.py` twice → byte identical `selection.json` (`sha256sum`), committed as `experiments/0010-complete-cost/selection.json` → AC-5, AC-7, AC-8
+
+## Build step 4, comparison (added 2026-12-06 by /develop)
+- [ ] `uv run pytest -q tests/test_complete_cost_compare.py` → 42 passed → AC-9, AC-14 to AC-20, AC-29
+- [ ] `uv run python experiments/0010-complete-cost/compare_v2.py --runs experiments/0010-complete-cost/runs.toml --fold val` today → exit 2, `selection.json missing`, nothing written → AC-14
+- [ ] Chosen arm: a toy `selection.json` with `chosen = "e8"` → no H8 line, 15 summary rows; `"e9"` → 12 verdict lines, 18 rows, E3x needs 3 seeds; `"none"` → exit 2 `says none` → AC-9, AC-16 (X source row)
+- [ ] Comparator evals: an E1 or E3 eval put only in `results/0010-complete-cost/evals/` is not found (exit 2, eval missing); they come from `results/0007-confirmation/evals/` → AC-14 (comparator row)
+- [ ] Margin: `EQUIV_MARGIN = 0.015` in `compare_v2.py`; one seed at `0.02` under an equivalent averaged H5 reads `split` → AC-16 (margin row)
+- [ ] Protocol hash: `EXPECTED_PROTOCOL_HASH` equals the one in `compare_seeds.py` and `protocol_hash()` today → AC-29 (expected hash row)
+- [ ] Statistics: `alpha`, `bootstrap_resamples` and the bootstrap `seed` come from the eval `config.toml`, and `config_hash` must be equal across all evals → AC-15 (statistics row)
+- [ ] E3 minus E1 through `compare_v2.py` gives the same words and numbers as the `compare_seeds.py` H3a lines, and the same `seeds_above` counts → AC-15, AC-29
+- [ ] `make_table.py` on a toy compare → 4 tables, each caption starts with `Development fold, not a test result.` (or the prereg-v2 test sentence); `status` not `ok` → exit 1, no table written → AC-20
+- [ ] `git diff --quiet prereg-v1 HEAD -- <SEALED_FILES>` → exit 0 → AC-11
