@@ -55,7 +55,13 @@ Source: `experiments/0000-data-audit/`, output `results/0000-data-audit/cases.cs
 - **What.** One file, `confirmation-test.tar.bin`: an uncompressed tar of `runs/<run id>/` (`config.toml`, `run.json`, `metrics_val.csv` and `checkpoints/best.pt` for each of the 12 models), `evals/<run id>-val/` for each of the 12, `compare-val/run.json` and `compare-val/preflight.json`. The notebook unpacks it into `/kaggle/working/confirmation/`, because `/kaggle/input` is read only and the sweep writes beside the val eval.
 - **Why a tar.** The same reason as the two above. The test gate proves through `source_best_sha256` that each `best.pt` came through byte equal.
 - **What it holds.** Model weights, case IDs with their scores, and no images. The BraTS terms still to confirm above apply here too.
-- **Reused (2026-12-06, spec 0009).** The pilot notebooks of `experiments/0010-complete-cost/KAGGLE.md` attach it again, only to copy the 6 E1 and E3 runs (`runs/<run id>/`) as the E8 teacher and the E9 and E3x start models. Each `best.pt` is checked against the laptop sha256. Its val evals and val compare record are not read, and it holds no test number.
+- **Reused (2026-12-06, spec 0009).** The pilot notebooks of `experiments/0010-complete-cost/KAGGLE.md` attach it again, only to copy the 6 E1 and E3 runs (`runs/<run id>/`) as the E8 teacher and the E9 and E3x start models. Each `best.pt` is checked against the laptop sha256. The pilot steps read none of its val evals or its val compare record. The proof run of step 5 (AC-25) reads one val eval, E3 seed 42, as the reference its rows must match; that number was already seen under `prereg-v1`. The dataset holds no test number.
+
+## Complete input cost test inputs on Kaggle (planned, for the second test look, spec 0009)
+
+- **Where.** Private Kaggle dataset `muhammadnomanned/brats-complete-cost-test` (spec 0009, AC-27). **Planned, not uploaded yet.** It is made after the `prereg-v2` val compare and the preflight (`experiments/0010-complete-cost/KAGGLE.md`, step 9). Never make it public. Size, upload date and `isPrivate` are filled in after the look.
+- **What.** One file, `complete-cost-test.tar.bin`: an uncompressed tar of `runs/<run id>/` (`config.toml`, `run.json`, `metrics_val.csv`, `source.json`, `checkpoints/best.pt`) for each active new arm run (3, or 6 when E9 is chosen), `evals/<run id>-val/` for each, `compare-val/run.json` and `compare-val/preflight-v2.json`. No E1 or E3 run: their test evals are the `prereg-v1` ones.
+- **What it holds.** Model weights, case IDs with their val scores, and no images. The BraTS terms still to confirm above apply here too.
 
 ## Thesis results archive on Kaggle (for the thesis rebuild, spec 0008, ADR 0002)
 

@@ -46,7 +46,7 @@ Steps 0 to 9 read no test case. The test fold stays closed until step 10.
 
 ## Step 0: the commit (laptop)
 
-The notebooks clone the public repository and check out one exact commit, so that commit must be pushed. We recommend the last commit of build step 2 or any later one on `feat/complete-input-cost`, never one before it:
+The notebooks clone the public repository and check out one exact commit, so that commit must be pushed. We recommend the pushed tip of `feat/complete-input-cost` that holds build step 5 (`6e6676a` or later). Then every pilot `run.json` `git_commit` already holds the frozen comparison and test gate code, which the tag message can point to:
 
 ```bash
 git push -u origin feat/complete-input-cost
@@ -58,7 +58,7 @@ Use the same `COMMIT` for every pilot notebook, so the three arms run the same c
 ## The notebook settings (steps 1, 2 and 3)
 
 - **Accelerator** set to **GPU T4 x2**, not P100, and **Internet** on.
-- **Add Input**, then **Your Datasets**: **brats-gli-train** and **brats-confirmation-test**. The second holds `runs/<run id>/` (`config.toml`, `run.json`, `metrics_val.csv`, `checkpoints/best.pt`) for all 12 confirmation models, E1 and E3 at every seed among them (`data/DATA.md`). Cell 2 copies the E1 and E3 runs out of it. It also holds val evals and the val compare record, which we never read here, and no test number.
+- **Add Input**, then **Your Datasets**: **brats-gli-train** and **brats-confirmation-test**. The second holds `runs/<run id>/` (`config.toml`, `run.json`, `metrics_val.csv`, `checkpoints/best.pt`) for all 12 confirmation models, E1 and E3 at every seed among them (`data/DATA.md`). Cell 2 copies the E1 and E3 runs out of it. It also holds val evals and the val compare record. Steps 1 to 4 never read them. The proof of step 5 reads one of them, the E3 seed 42 val eval, as its reference: a number already seen under `prereg-v1`. It holds no test number.
 - Put each cell below in its own notebook cell, in order. Click **Save Version**, choose **Save & Run All (Commit)**, and close the browser if you like.
 - When a version finishes, open it, go to the **Logs**, and paste into the main chat the last 2 lines of each command, plus the `nvidia-smi` line and the `git log` line. Then download the **Output**.
 
@@ -266,6 +266,8 @@ It refuses (exit 2, nothing written) unless `select.py` is committed with no edi
 cp results/0010-complete-cost/selection.json experiments/0010-complete-cost/selection.json
 git add experiments/0010-complete-cost/runs.toml experiments/0010-complete-cost/selection.json
 git commit -m "docs(complete-cost): record the seed 42 pilot and the selection"
+git push
+git log -1 --format=%H    # the COMMIT of the step 5 proof
 ```
 
 If `chosen` is `none`, the study stops on val: no `prereg-v2`, no new test eval, and the thesis reports the val result as a negative finding (AC-8). If `chosen` is `e3x`, the thesis words it as more training, not a new remedy.
@@ -336,6 +338,15 @@ Merge to `main` with a merge commit, never a squash, push, and run `git rev-pars
 
 ### The preflight
 
+`SEALED_V2` holds shared files another feature on `main` could touch (`common/training.py`, `0003-baseline/config.toml`, `0003-baseline/check_baseline.py`, `0005-strategies/e3.toml`). After the merge, we recommend checking both seals first, so a refusal points straight at the file:
+
+```bash
+git diff --stat prereg-v1 HEAD -- $(uv run python -c "import sys; sys.path.insert(0, 'experiments'); from common.evaluation import SEALED_FILES; print(' '.join(SEALED_FILES))")
+git diff --stat prereg-v2 HEAD -- $(uv run python -c "import sys; sys.path.insert(0, 'experiments/0010-complete-cost'); from open_test import SEALED_V2; print(' '.join(SEALED_V2))")
+```
+
+Both must print nothing. Then:
+
 ```bash
 uv run python experiments/0010-complete-cost/compare_v2.py --runs $RUNS --fold test --preflight
 ```
@@ -365,13 +376,13 @@ kaggle datasets init -p ../kaggle-complete-cost-test   # title and id: brats-com
 kaggle datasets create -p ../kaggle-complete-cost-test # private; never pass --public
 ```
 
-Write the `data/DATA.md` entry after the look, or the `COMMIT` of step 10 would no longer be the tip.
+`data/DATA.md` already lists this dataset as planned. Fill in its size, the upload date and `isPrivate` after the look, or the `COMMIT` of step 10 would no longer be the tip.
 
 ## Step 10: the one test look (one notebook version per batch)
 
 This is the one look at the test fold for the new arms. **It reads test cases, and that cannot be taken back.** We recommend checking that steps 5 to 9 all passed first. The gate runs before any case list, cache file or weight is read; if it refuses, nothing has been read.
 
-**Add Input**: **brats-gli-train** and **brats-complete-cost-test**. For a later batch, also the **Output** of the version before it. Cell 1 of the notebook settings, with the `COMMIT` of step 9. No cell 2: E1 and E3 are not read here.
+**Add Input**: **brats-gli-train** and **brats-complete-cost-test**. For a later batch, also the **Output** of the version before it. Cell 1 of the notebook settings, with the `COMMIT` of step 9. The source runs cell of the pilot (E1 and E3) is not used here; the cell below takes its place.
 
 **Cell 2: the study files, at the paths the gate expects**
 
@@ -435,6 +446,6 @@ uv run python experiments/0010-complete-cost/compare_v2.py --runs $RUNS --fold t
 uv run python experiments/0010-complete-cost/make_table.py --compare results/0010-complete-cost/compare-test
 ```
 
-Record the look in `context/progress-tracker.md`: the date, the commit and the eval ids (AC-26). Then the `data/DATA.md` entry of **brats-complete-cost-test**.
+Record the look in `context/progress-tracker.md`: the date, the commit and the eval ids (AC-26). Then fill in the `data/DATA.md` entry of **brats-complete-cost-test** (size, upload date, `isPrivate`).
 
 **No margin, label, region, pattern or rule changes after the first new test eval. A number that disappoints stays in the thesis.** The headline "the complete input cost is removed" is written only if H5 is `equivalent` or `gain` for both TC and ET, and H6 is `not worse` for all 3 regions (AC-17).
