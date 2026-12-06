@@ -1,6 +1,6 @@
 # Running the complete input cost study on Kaggle
 
-This file holds the human steps of spec 0009. You run them. Training and scoring run on the Kaggle Tesla T4, and the checks and the selection run on the laptop with no GPU. This version covers the steps up to the selection (build step 3). The later steps (the proof run, the `prereg-v2` tag, seeds 43 and 44, the second test look) are added with build step 5.
+This file holds the human steps of spec 0009. You run them. Training and scoring run on the Kaggle Tesla T4, and the checks and the selection run on the laptop with no GPU. Steps 0 to 4 are the pilot and the selection. Steps 5 to 11 are the proof run, the `prereg-v2` tag, seeds 43 and 44, the val compare, the preflight and the one second look at the test fold. All the code they run was committed before the pilot (spec 0009, AC-21).
 
 **Nothing below is a result yet. No pilot number exists, and no test number of E8, E9 or E3x exists.**
 
@@ -11,8 +11,15 @@ This file holds the human steps of spec 0009. You run them. Training and scoring
 | 2 | Kaggle | E9 and E3x at seed 42: train and score, one notebook each | about 2.5 h each |
 | 3 | Kaggle | E8 at seed 42: train in one notebook, score in the next | about 10 h in all |
 | 4 | Laptop | Copy back, `check_complete_cost.py`, `select.py`, commit | none |
+| 5 | Kaggle | The proof run of `open_test.py` on val (AC-25) | about 1 h |
+| 6 | Laptop | Record the proof, tag `prereg-v2`, Release | none |
+| 7 | Kaggle | Seeds 43 and 44 of the arms that go on (AC-9) | 5 h to 20 h |
+| 8 | Laptop | Copy back, checks, commit `runs.toml`, val compare | none |
+| 9 | Laptop | Pin, preflight, upload | none |
+| 10 | Kaggle | The one test look of the new arms | about 2.1 h per run |
+| 11 | Laptop | Copy back, test compare, tables, record the look | none |
 
-In all, about 16 h. These times are projections from the confirmation runs (0.62 s per iteration), not measurements. Step 1 replaces the E8 guess with a measure. The real timings land in each `run.json`.
+Steps 0 to 4 take about 16 h. These times are projections from the confirmation runs (0.62 s per iteration), not measurements. Step 1 replaces the E8 guess with a measure. The real timings land in each `run.json`.
 
 ```bash
 RUNS=experiments/0010-complete-cost/runs.toml
@@ -22,13 +29,20 @@ RUNS=experiments/0010-complete-cost/runs.toml
 
 Each step finishes before the next starts:
 
-1. Build steps 1 and 2 are committed, and the commit is pushed. `select.py` and its tests are in that commit, **before any pilot val `metrics.csv` exists** (AC-8). That matters, because `check_eval.py` in the notebooks below opens the pilot `metrics.csv` through `check_rules`.
+1. Build steps 1, 2, 4 and 5 are committed, and the commit is pushed. `select.py` and its tests are in that commit, **before any pilot val `metrics.csv` exists** (AC-8). That matters, because `check_eval.py` in the notebooks below opens the pilot `metrics.csv` through `check_rules`.
 2. The pilot: E8, E9 and E3x at seed 42, each trained, given its `metrics_val.csv`, and scored on val.
 3. `check_complete_cost.py` passes on the pilot.
 4. `select.py` writes `selection.json`.
 5. You commit `runs.toml` and `selection.json`.
+6. The proof run of AC-25 passes on the T4, and is recorded.
+7. The tag `prereg-v2` and its Release.
+8. Seeds 43 and 44 of the arms of AC-9, with their val evals, then `check_complete_cost.py`.
+9. `runs.toml` committed, then `compare_v2.py --fold val` on that clean tree.
+10. The preflight, then the upload.
+11. `open_test.py --open-test` for each new arm run, from the preflighted commit.
+12. `compare_v2.py --fold test`, then `make_table.py`.
 
-Nothing here reads a test case. The test fold stays closed until `prereg-v2`, much later.
+Steps 0 to 9 read no test case. The test fold stays closed until step 10.
 
 ## Step 0: the commit (laptop)
 
@@ -255,3 +269,172 @@ git commit -m "docs(complete-cost): record the seed 42 pilot and the selection"
 ```
 
 If `chosen` is `none`, the study stops on val: no `prereg-v2`, no new test eval, and the thesis reports the val result as a negative finding (AC-8). If `chosen` is `e3x`, the thesis words it as more training, not a new remedy.
+
+## Step 5: the proof run (one notebook, about 1 h, before the tag)
+
+`open_test.py` scores with the same code as `evaluate.py`, but it is a new file, so AC-25 asks for proof that it gives the same numbers. It scores the E3 seed 42 run on val, into a scratch folder, and compares every row with the `0007-confirmation` val eval of that run, which was made on the T4. Those E3 numbers were already seen under `prereg-v1`, so this reads nothing new.
+
+Use as `COMMIT` the commit that holds `selection.json`: the code the tag will hold. The notebook settings are those of steps 1 to 3 (the T4, **brats-gli-train**, **brats-confirmation-test**). Cells 1 to 3, then:
+
+```python
+E3 = "20261106-024450-10cfa2cc"  # e3 seed42
+manifest = tomllib.load(open("experiments/0007-confirmation/runs.toml", "rb"))
+RUN = manifest["e3"]["seed42"]
+REF = glob.glob(f"/tmp/sources/**/evals/{E3}-val/", recursive=True)
+assert len(REF) == 1, f"found {len(REF)} reference evals"
+sh(f"uv run python experiments/0010-complete-cost/open_test.py --run {RUN} --fold val --proof --out /kaggle/working/proof --reference {REF[0]}")
+```
+
+The last line must start `proof PASS`. It checks every row: Dice within 0.0001, HD95 within 0.01 mm, `pred_ml` within 0.1 mL. A `proof FAILED` stops the study until it is explained (AC-25). We recommend bringing the message to the main chat. `--out` must be outside `results/`, or the script refuses, so a proof can never move a real eval aside.
+
+Record in `context/progress-tracker.md`: the date, the `COMMIT`, the `nvidia-smi` line and the `proof PASS` line.
+
+## Step 6: the tag and the Release (laptop, no GPU)
+
+Commit the proof record (the tracker line), push, then tag that commit. The tag must hold `selection.json`, spec 0009, the proof record and all code of build steps 1, 2, 4 and 5 (AC-10).
+
+Write the tag message in a file first. It states exactly what had been seen at that point:
+
+- every val and test number of E1, E3, E4 and E3b under `prereg-v1`;
+- that the test cost of E3 and E4 motivated this study;
+- the seed 42 pilot val numbers and `selection.json` (paste its `chosen` and the scores);
+- that the comparison and the test gate code were frozen before the pilot (spec 0009, AC-21, 2026-12-06);
+- that no test number of E8, E9 or E3x exists.
+
+```bash
+git tag -a prereg-v2 -F ../prereg-v2-message.txt
+git push origin prereg-v2
+git rev-parse prereg-v2      # the tag object hash: write it in context/progress-tracker.md
+gh release create prereg-v2 --title "prereg-v2" --notes-file ../prereg-v2-message.txt
+```
+
+After the tag, a change to spec 0009 needs a dated reason, a new tag `prereg-v3` and a Release (AC-21).
+
+## Step 7: seeds 43 and 44 (Kaggle)
+
+Only the arms that go on (AC-9): the `chosen` arm, plus E3x when E9 is chosen. Use as `COMMIT` the tagged commit or a later one, never an earlier one. Run step 2 (E9, E3x) or step 3 (E8) again with `SEED = 43`, then `SEED = 44`, one notebook per run, with the same cells and the same resume steps. The source runs come from the same seed: `train.py` picks the E1 or E3 run of that seed from `0007-confirmation/runs.toml`.
+
+## Step 8: copy back, checks, val compare (laptop, no GPU)
+
+Copy each run and its `-val` eval back as in step 4, and fill the `seed43` and `seed44` slots of the arms that went on. Leave the slots of the other arms empty: `compare_v2.py` refuses a filled seed 43 or 44 of an arm that did not go on.
+
+```bash
+uv run python experiments/0010-complete-cost/check_complete_cost.py --runs $RUNS
+git add experiments/0010-complete-cost/runs.toml
+git commit -m "docs(complete-cost): record seeds 43 and 44"
+uv run python experiments/0010-complete-cost/compare_v2.py --runs $RUNS --fold val
+uv run python experiments/0010-complete-cost/make_table.py --compare results/0010-complete-cost/compare-val
+```
+
+`check_complete_cost.py` must end in `PASS`. `compare_v2.py --fold val` needs a clean tree (an untracked file counts) and writes `results/0010-complete-cost/compare-val/`, with `compare_hash_v2` in its `run.json`. From here on every step refuses a different `compare_hash_v2`, so no file of `SEALED_V2` may change.
+
+## Step 9: the pin, the preflight, the upload (laptop, no GPU)
+
+### The pin
+
+Merge to `main` with a merge commit, never a squash, push, and run `git rev-parse HEAD`. That full commit is the `COMMIT` of step 10. A squash makes the commit of the val compare unreachable, and the preflight refuses that.
+
+### The preflight
+
+```bash
+uv run python experiments/0010-complete-cost/compare_v2.py --runs $RUNS --fold test --preflight
+```
+
+It should end with `preflight PASS`. It runs every guard that needs no test metric (AC-24): the manifest and run checks, all val evals, the pinned `protocol_hash`, the `open_test.py` gate for each new arm run (both seals, the tag, the val record, the val `metrics.csv` hashes), and that the val compare commit is an ancestor of HEAD. On Kaggle, `open_test.py` adds two rules only a session can check: the commit is the one the preflight passed, and the GPU is the one of the val eval.
+
+On a pass it writes `results/0010-complete-cost/compare-val/preflight-v2.json`. Every run first deletes the old file, unless a new arm `*-test` eval exists in `results/0010-complete-cost/evals/`: then the look has happened, the preflight refuses, and the file stays as it is. If it refuses, no test case has been read. We recommend bringing the message to the main chat and changing nothing by hand.
+
+### The upload (once)
+
+The test notebook needs the new arm run folders of the active slots (3, or 6 when E9 is chosen), their val evals, the val compare record and the preflight record. They go up as one uncompressed tar, as in `0007-confirmation/KAGGLE.md`, into a new private dataset **brats-complete-cost-test** (listed in `data/DATA.md` once made).
+
+```bash
+STAGE=../kaggle-complete-cost-stage
+mkdir -p ../kaggle-complete-cost-test $STAGE/evals $STAGE/compare-val
+for RUN in <each active new arm run folder from runs.toml>; do
+  R=$(basename $RUN)
+  mkdir -p $STAGE/runs/$R/checkpoints
+  cp $RUN/config.toml $RUN/run.json $RUN/metrics_val.csv $RUN/source.json $STAGE/runs/$R/
+  cp $RUN/checkpoints/best.pt $STAGE/runs/$R/checkpoints/
+  cp -r results/0010-complete-cost/evals/$R-val $STAGE/evals/
+done
+cp results/0010-complete-cost/compare-val/run.json results/0010-complete-cost/compare-val/preflight-v2.json $STAGE/compare-val/
+tar -cf ../kaggle-complete-cost-test/complete-cost-test.tar.bin -C $STAGE runs evals compare-val
+stat -c %s ../kaggle-complete-cost-test/complete-cost-test.tar.bin
+kaggle datasets init -p ../kaggle-complete-cost-test   # title and id: brats-complete-cost-test
+kaggle datasets create -p ../kaggle-complete-cost-test # private; never pass --public
+```
+
+Write the `data/DATA.md` entry after the look, or the `COMMIT` of step 10 would no longer be the tip.
+
+## Step 10: the one test look (one notebook version per batch)
+
+This is the one look at the test fold for the new arms. **It reads test cases, and that cannot be taken back.** We recommend checking that steps 5 to 9 all passed first. The gate runs before any case list, cache file or weight is read; if it refuses, nothing has been read.
+
+**Add Input**: **brats-gli-train** and **brats-complete-cost-test**. For a later batch, also the **Output** of the version before it. Cell 1 of the notebook settings, with the `COMMIT` of step 9. No cell 2: E1 and E3 are not read here.
+
+**Cell 2: the study files, at the paths the gate expects**
+
+`--run` must be the path `runs.toml` holds for the slot, inside the repo folder, never a `/kaggle/input` path. The gate reads the val compare record and the preflight record from the repo folder too. `results/` is git ignored, so the tree stays clean. The val evals sit in the `--out` folder, beside the test evals.
+
+```python
+BATCH, SIZE = 1, 3
+WORK = "/kaggle/working/complete-cost"
+OLD = glob.glob("/kaggle/input/**/complete-cost/evals", recursive=True)
+if not OLD:
+    TEST_TAR = glob.glob("/kaggle/input/**/complete-cost-test.tar.bin", recursive=True)[0]
+    sh(f"mkdir -p {WORK}/in")
+    sh(f"tar -xf {TEST_TAR} -C {WORK}/in")
+    shutil.copytree(f"{WORK}/in/evals", f"{WORK}/evals")
+else:
+    shutil.copytree(os.path.dirname(OLD[0]), WORK)
+manifest = tomllib.load(open("experiments/0010-complete-cost/runs.toml", "rb"))
+record = json.load(open(f"{WORK}/in/compare-val/run.json"))
+SLOTS = {}
+for slot in record["run_ids"]:  # e.g. "e9_seed43"; E1 and E3 are never opened here
+    arm, key = slot.split("_")
+    if arm in ("e8", "e9", "e3x"):
+        path = manifest[arm][key]
+        shutil.copytree(f"{WORK}/in/runs/{os.path.basename(path)}", path, dirs_exist_ok=True)
+        SLOTS[slot] = path
+sh("mkdir -p results/0010-complete-cost/compare-val")
+sh(f"cp {WORK}/in/compare-val/run.json {WORK}/in/compare-val/preflight-v2.json results/0010-complete-cost/compare-val/")
+PATHS = sorted(SLOTS.values())
+print(len(PATHS), SLOTS)
+```
+
+The number must be 3, or 6 when E9 was chosen. The runs come from the val compare record, so a filled pilot slot of an arm that did not go on is never opened.
+
+**Cell 3: the test cache and its check**
+
+```python
+sh("uv run python experiments/0003-baseline/preprocess.py --folds test")
+sh("uv run python experiments/0003-baseline/preprocess.py --verify")
+```
+
+The last line must read `verify ok: 255 files, 0 problem(s)`.
+
+**Cell 4: this batch of looks and their checks**
+
+```python
+for RUN in PATHS[(BATCH - 1) * SIZE : BATCH * SIZE]:
+    EVAL = f"{WORK}/evals/{os.path.basename(RUN)}-test"
+    if not finished(EVAL):
+        sh(f"uv run python experiments/0010-complete-cost/open_test.py --run {RUN} --fold test --open-test --out {WORK}/evals")
+    sh(f"uv run python experiments/0004-missing-eval/check_eval.py {EVAL} --run {RUN}")
+```
+
+Keep the **same `COMMIT`** in every batch. If a session dies, run the same batch again with the dead version's **Output** as an input: an unfinished test folder resumes at the same commit. A finished one is never run again (`--rerun-reason` is refused on test). If the session got another GPU, the gate refuses: set the accelerator back to the T4 and run again; nothing of the refused run was read.
+
+## Step 11: after the look (laptop, no GPU)
+
+Copy each `complete-cost/evals/<run id>-test/` from the last **Output** into `results/0010-complete-cost/evals/`, keeping every file. Copy `complete-cost/in/compare-val/preflight-v2.json` over the laptop copy, with no comparison: that is the record the gate read. Then:
+
+```bash
+uv run python experiments/0010-complete-cost/compare_v2.py --runs $RUNS --fold test
+uv run python experiments/0010-complete-cost/make_table.py --compare results/0010-complete-cost/compare-test
+```
+
+Record the look in `context/progress-tracker.md`: the date, the commit and the eval ids (AC-26). Then the `data/DATA.md` entry of **brats-complete-cost-test**.
+
+**No margin, label, region, pattern or rule changes after the first new test eval. A number that disappoints stays in the thesis.** The headline "the complete input cost is removed" is written only if H5 is `equivalent` or `gain` for both TC and ET, and H6 is `not worse` for all 3 regions (AC-17).

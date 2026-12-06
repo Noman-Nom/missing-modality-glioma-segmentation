@@ -60,3 +60,19 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] Toy evals at 3 seeds → `per_seed.csv` has rows with seed `43+44` for every AC-16 contrast, each equal to the mean over seeds 43 and 44 only; the seeds table of `make_table.py` shows them → AC-9, AC-20
 - [ ] After build step 5: `SEALED_V2` is exactly the 11 file tuple of AC-12, in order, and a one byte change to any of the five new entries (`check_complete_cost.py`, `0003-baseline/check_baseline.py`, `0005-strategies/e3.toml`, `0003-baseline/config.toml`, `selection.json`) moves `compare_hash_v2()`; an edited `selection.json` after a toy `prereg-v2` tag is refused by the gate → AC-12
 - [ ] Before the tag: `results/0010-complete-cost/compare-val/run.json` does not exist yet, so no stored `compare_hash_v2` predates the new seal → AC-12, AC-21
+
+## Build step 5 (2026-12-06: AC-11, AC-12, AC-23, AC-24, AC-25)
+- [ ] `uv run pytest -q tests/test_complete_cost_open_test.py tests/test_complete_cost_compare.py` → all pass → AC-11, AC-12, AC-23 to AC-25
+- [ ] `uv run python experiments/0010-complete-cost/open_test.py --run <the E3 seed 42 run> --fold test --open-test` on this checkout → exit 2 under `test gate, nothing read`, naming the missing tag, the comparator run and the missing val record; `results/0010-complete-cost/` is not created → AC-23
+- [ ] `open_test.py ... --fold test --open-test --rerun-reason x` → exit 2, `not allowed on test` → AC-23, AC-26
+- [ ] `open_test.py --run <any> --fold val --proof --out results/scratch` → exit 2, `a proof goes to a scratch folder` → AC-25
+- [ ] `compare_v2.py --runs experiments/0010-complete-cost/runs.toml --fold test --preflight` before `selection.json` → exit 2, `selection.json missing`, no `preflight-v2.json` → AC-24
+- [ ] `compare_v2.py ... --fold val --preflight` → exit 2, `only for --fold test` → AC-24
+- [ ] Human, Kaggle T4, after `selection.json` (KAGGLE.md step 5): the proof of E3 seed 42 ends in `proof PASS`; record date, commit and the line in `context/progress-tracker.md` → AC-25
+- [ ] Human, before the tag: `git diff --quiet prereg-v1 HEAD -- <SEALED_FILES>` exits 0 → AC-11
+
+## Value sourcing (build step 5)
+- [ ] Expected GPU: a toy val eval with `gpu` Tesla T4 against a session without it → `run it in a T4 session` → AC-23
+- [ ] Preflighted commit: a toy `preflight-v2.json` naming another commit → `preflight passed on <other>` → AC-23
+- [ ] Sealed sets: a one byte change to any of the 5 added `SEALED_V2` files moves `compare_hash_v2()` → AC-12
+- [ ] Tag name: no `prereg-v2` tag → `is the tag missing?`, never `a v2 sealed file differs` → AC-23
