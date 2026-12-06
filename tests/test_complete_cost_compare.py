@@ -324,9 +324,11 @@ def test_the_pinned_protocol_hash_is_the_seal():
 def test_compare_hash_v2_moves_with_a_v2_file(tmp_path):
     for name in (*ot.SEALED_FILES, *ot.SEALED_V2):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(REPO / name, tmp_path / name)
+        if (REPO / name).is_file():
+            shutil.copyfile(REPO / name, tmp_path / name)
+        else:  # selection.json, committed only after the pilot
+            (tmp_path / name).write_text('{"chosen": "e9"}\n')
     before = ot.compare_hash_v2(tmp_path)
-    assert before == ot.compare_hash_v2(REPO)
     with open(tmp_path / ot.SEALED_V2[0], "a") as f:
         f.write("\n")
     assert ot.compare_hash_v2(tmp_path) != before
@@ -448,6 +450,74 @@ def test_comparator_test_evals_need_no_v2_descent(test_world, monkeypatch):
     monkeypatch.setattr(cv, "descends_from_tag", lambda c, tag, r: asked.append(tag) or True)
     assert cv.main(test_world.argv("test")) == 0
     assert asked == ["prereg-v2"] * 6  # E9 and E3x only, never E1 or E3
+
+
+# --- the preflight (AC-24) ------------------------------------------------------------------------
+
+@pytest.fixture
+def pre_world(world, monkeypatch):
+    """A finished val compare, and every rule the preflight asks of open_test.py passing."""
+    assert cv.main(world.argv()) == 0
+    world.gated = []
+    monkeypatch.setattr(cv.ot, "gate_problems",
+                        lambda rec, *a, **k: world.gated.append(rec["run_id"]) or [])
+    monkeypatch.setattr(cv.ot, "eval_config", lambda: ({}, "cfg"))
+    monkeypatch.setattr(cv, "protocol_hash", lambda: cv.EXPECTED_PROTOCOL_HASH)
+    monkeypatch.setattr(cv, "is_ancestor", lambda *a: True)
+    return world
+
+
+def preflight_record(w):
+    return w.folder() / cv.PREFLIGHT_V2
+
+
+# covers: AC-24, a passing preflight writes its record, and gates only the new arm runs
+def test_the_preflight_passes_and_writes_its_record(pre_world):
+    assert cv.main(pre_world.argv("test", "--preflight")) == 0
+    rec = json.loads(preflight_record(pre_world).read_text())
+    assert rec["status"] == "ok" and rec["git_commit"] == COMMIT and rec["date"]
+    assert sorted(pre_world.gated) == sorted(f"{a}-{s}" for a in ("e9", "e3x") for s in SEEDS)
+    assert not pre_world.folder("test").exists()
+
+
+PREFLIGHT_GUARDS = {
+    "gate": (lambda w, m: m.setattr(cv.ot, "gate_problems", lambda *a, **k: ["v2 moved"]),
+             "gate: v2 moved"),
+    "protocol": (lambda w, m: m.setattr(cv, "protocol_hash", lambda: "other"),
+                 "protocol_hash() is not the pinned one"),
+    "squash": (lambda w, m: m.setattr(cv, "is_ancestor", lambda *a: False), "never a squash"),
+    "no val record": (lambda w, m: (w.folder() / "run.json").unlink(),
+                      "run compare_v2.py --fold val first"),
+    "other arm": (lambda w, m: w.selection.write_text('{"chosen": "e8"}'), "e8"),
+    "val eval moved": (lambda w, m: w.set_eval("e9", 43, splits_sha256="other"),
+                       "splits_sha256"),
+}
+
+
+# covers: AC-24, a refused preflight exits 2 and deletes an older record
+@pytest.mark.parametrize("name", PREFLIGHT_GUARDS)
+def test_a_refused_preflight_deletes_the_old_record(pre_world, monkeypatch, capsys, name):
+    assert cv.main(pre_world.argv("test", "--preflight")) == 0
+    breaks, message = PREFLIGHT_GUARDS[name]
+    breaks(pre_world, monkeypatch)
+    assert cv.main(pre_world.argv("test", "--preflight")) == 2
+    assert message in capsys.readouterr().out
+    assert not preflight_record(pre_world).exists()
+
+
+# covers: AC-24, once a new arm test eval exists the record stays exactly as it is
+def test_after_the_look_a_refused_preflight_keeps_the_record(pre_world, monkeypatch, capsys):
+    assert cv.main(pre_world.argv("test", "--preflight")) == 0
+    before = preflight_record(pre_world).read_bytes()
+    (pre_world.evals / "e9-42-test").mkdir()
+    assert cv.main(pre_world.argv("test", "--preflight")) == 2
+    assert "the test was opened already" in capsys.readouterr().out
+    assert preflight_record(pre_world).read_bytes() == before
+
+
+def test_the_preflight_is_only_for_test(pre_world, capsys):
+    assert cv.main(pre_world.argv("val", "--preflight")) == 2
+    assert "--preflight is only for --fold test" in capsys.readouterr().out
 
 
 # --- make_table.py (AC-20) --------------------------------------------------------------------------

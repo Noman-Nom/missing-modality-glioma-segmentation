@@ -16,8 +16,14 @@ A finished folder is refused unless --rerun-reason is given.
 
 --fold val needs a committed tree, with no untracked file, and no new arm test eval on disk.
 --fold test needs the val record with the same compare_hash_v2 and run ids, and every new arm test
-eval made at the commit in compare-val/preflight-v2.json, which descends from prereg-v2. The
---preflight step itself is build step 5.
+eval made at the commit in compare-val/preflight-v2.json, which descends from prereg-v2.
+
+--fold test --preflight runs every guard of AC-14 and AC-23 that needs no test metric (AC-24): the
+manifest and run checks, the val evals of every slot, the pinned protocol_hash, the open_test.py
+gate for each new arm run (its Kaggle site rules excepted), the val record, and that the val
+compare commit is an ancestor of HEAD (a squash merge would only show on Kaggle). It reads no test
+case. Only on a pass it writes compare-val/preflight-v2.json (status, git_commit, date). It first
+deletes an older record, unless a new arm *-test eval exists: then the record stays as it is.
 
 per_seed.csv holds each seed alone, then rows with seed "43+44": the arms averaged over seeds 43
 and 44 only, because seed 42 picked X (AC-9). Descriptive, no p value. The router rows of
@@ -42,9 +48,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import check_complete_cost as ccc
+import open_test as ot
 from common.cache import sha256_file
 from common.data import REGIONS
-from common.evaluation import check_rules, descends_from_tag
+from common.evaluation import check_rules, descends_from_tag, is_ancestor, protocol_hash
 from common.missing import PATTERNS
 from common.runlog import git_info, load_config, load_run
 from common.stats import bootstrap_ci, bootstrap_indices, holm, paired_wilcoxon
@@ -374,10 +381,10 @@ def manifest_problems(runs, root, x):
     return errors, {s: d for s, d in dirs.items() if s[0] in arms}
 
 
-def eval_dir(a, slot, run_id):
+def eval_dir(a, slot, run_id, fold=None):
     """Comparator evals in 0007-confirmation, new arm evals in --evals."""
     root = Path(a.root) / COMPARATOR_EVALS if slot[0] in COMPARATORS else Path(a.evals)
-    return root / f"{run_id}-{a.fold}"
+    return root / f"{run_id}-{fold or a.fold}"
 
 
 def same_across(items, key):
@@ -459,6 +466,39 @@ def test_side_problems(out, run_recs, eval_recs):
                      f"{commit}" for s, ev in new.items() if ev.get("git_commit") != commit]
 
 
+def preflight_problems(a, x, run_dirs, run_recs):
+    """AC-24: every guard of the test path that needs no test metric. The val evals of all slots,
+    the pinned protocol_hash, the open_test.py gate for each new arm run, the val record, and the
+    val compare commit reachable from HEAD. Reads no test case."""
+    commit, dirty = git_info()
+    val_dirs = {slot: eval_dir(a, slot, rec.get("run_id"), "val") for slot, rec in run_recs.items()}
+    errors, val_recs, _ = eval_problems(val_dirs, run_dirs, "val")
+    protocol = protocol_hash()
+    if protocol != EXPECTED_PROTOCOL_HASH:
+        errors.append("protocol_hash() is not the pinned one")
+    _, config = ot.eval_config()
+    compare_val = Path(a.out) / "compare-val"
+    for slot, rec in run_recs.items():
+        if slot[0] in NEW_ARMS:
+            errors += [f"{label(*slot)} gate: {e}" for e in ot.gate_problems(
+                rec, run_dirs[slot], (commit, dirty), val_dirs[slot], protocol, config,
+                root=a.root, runs=a.runs, compare_val=compare_val, out=a.evals)]
+    if not (compare_val / "run.json").is_file():
+        return errors + [f"{compare_val} missing: run compare_v2.py --fold val first"]
+    rec = load_run(compare_val)
+    if rec.get("run_ids") != {slot_key(s): r["run_id"] for s, r in run_recs.items()}:
+        errors.append("val compare: names other runs")
+    if rec.get("arm") != x:
+        errors.append(f"val compare: arm is {rec.get('arm')!r}, selection.json says {x!r}")
+    errors += [f"{label(*slot)} val eval: {k} differs from the val compare's"
+               for slot, ev in val_recs.items() for k in ("protocol_hash", "splits_sha256")
+               if ev.get(k) != rec.get(k)]
+    if not is_ancestor(rec.get("git_commit"), commit, a.root):
+        errors.append(f"val compare: commit {rec.get('git_commit')} is not an ancestor of "
+                      f"{commit}: merge with a merge commit, never a squash")
+    return errors
+
+
 def folder_problems(folder, rerun_reason):
     """Only a finished folder may be replaced, and only with a reason (AC-19)."""
     if not folder.exists():
@@ -472,7 +512,12 @@ def folder_problems(folder, rerun_reason):
 def guards(a):
     """Every failed rule of AC-14 and AC-19. Returns (errors, X, run records, eval folders, eval
     records, frames)."""
+    if a.preflight and a.fold != "test":
+        return ["--preflight is only for --fold test"], None, {}, {}, {}, {}
     x, errors = chosen_arm()
+    if a.preflight:  # before every early return, so a bad manifest still prints it
+        errors += [f"{d} exists: the test was opened already, so {PREFLIGHT_V2} stays as it is"
+                   for d in opened(a.evals)]
     if a.fold == "val":
         errors += val_side_problems(a.evals)
     if x is None:
@@ -485,6 +530,8 @@ def guards(a):
         return errors + missing, x, {}, {}, {}, {}
     order = [(arm, s) for arm in (*COMPARATORS, *active_arms(x)) for s in SEEDS]
     run_recs = {slot: load_run(run_dirs[slot]) for slot in order}
+    if a.preflight:
+        return errors + preflight_problems(a, x, run_dirs, run_recs), x, run_recs, {}, {}, {}
     eval_dirs = {slot: eval_dir(a, slot, rec.get("run_id")) for slot, rec in run_recs.items()}
     more, eval_recs, frames = eval_problems(eval_dirs, run_dirs, a.fold)
     errors += more
@@ -521,12 +568,23 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, default=REPO / "results/0010-complete-cost")
     ap.add_argument("--root", type=Path, default=REPO, help="the folder that holds results/")
     ap.add_argument("--rerun-reason")
+    ap.add_argument("--preflight", action="store_true", help="the checks before the test look")
     a = ap.parse_args(argv)
+    record_path = Path(a.out) / "compare-val" / PREFLIGHT_V2
+    # first, so a refusal leaves no record, unless the look has made it the only proof (AC-24)
+    if a.preflight and a.fold == "test" and not opened(a.evals):
+        record_path.unlink(missing_ok=True)
     errors, x, run_recs, eval_dirs, eval_recs, frames = guards(a)
     if errors:
         for e in errors:
             print(f"ERROR: {e}")
         return 2
+    if a.preflight:
+        record = {"status": "ok", "git_commit": git_info()[0],
+                  "date": datetime.now(UTC).isoformat(timespec="seconds")}
+        record_path.write_text(json.dumps(record, indent=2))
+        print(f"preflight PASS: nothing read from the test fold, {PREFLIGHT_V2} written")
+        return 0
 
     first = next(iter(eval_dirs))
     cfg = load_config(eval_dirs[first] / "config.toml")["eval"]
