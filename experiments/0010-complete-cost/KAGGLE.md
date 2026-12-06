@@ -153,11 +153,11 @@ It runs 200 training steps of `e8.toml` with the teacher bound, as `train.py` bi
 
 | Measure | Value |
 |---|---|
-| Peak reserved VRAM | not measured yet |
-| Seconds per iteration | not measured yet |
-| Val seconds per case | not measured yet |
-| Projected training plus val hours (40000 iterations, 10 val points) | not measured yet |
-| GPU, commit, date | not measured yet |
+| Peak reserved VRAM | 1160.0 MiB (allocated 1040.7 MiB) |
+| Seconds per iteration | 0.799 (data wait 0.010 s per step) |
+| Val seconds per case | 2.4 |
+| Projected training plus val hours (40000 iterations, 10 val points) | 9.6 |
+| GPU, commit, date | Tesla T4 (driver 580.178.04), `7a367a1`, 2026-12-06, notebook `muhammadnomanned/cc-e8-measure` version 2, run by Claude; whole session about 32 min |
 
 If the projected training plus val hours, plus about 1.5 h of setup and caching, are over about 11 h, E8 training will not fit one 12 h session. Bring that to the main chat before step 3. A resume (below) still works, but each resume reseeds the loader and is counted.
 
