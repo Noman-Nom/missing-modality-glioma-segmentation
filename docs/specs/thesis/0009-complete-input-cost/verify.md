@@ -38,9 +38,9 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [ ] Floor and tie widths: `FLOOR = 0.015`, `TIE = 0.002` in `select.py`; a toy arm `TIE / 2` below the best picks the cheaper arm, `2 * TIE` below picks the higher one; an arm at exactly E3 on `complete_tcet` is not eligible → AC-8 (floor and tie row)
 - [ ] Comparator evals: E1 and E3 seed 42 come from `results/0007-confirmation/evals/` (found, pass `check_rules`, 114 subjects); a same named eval in `results/0010-complete-cost/evals/` wins over the 0007 one → AC-7, AC-8 (comparator row)
 - [ ] `experiments/0010-complete-cost/runs.toml` `[e1]` and `[e3]` equal `experiments/0007-confirmation/runs.toml`; changing one path makes `check_complete_cost.py` print `[e1] differs` → AC-13
-- [ ] Kaggle step 1: `memory_test.py` on the T4 → `MEASURED`, peak VRAM, s/iter, val s/case and projected hours copied into the KAGGLE.md table before the pilot → AC-28
-- [ ] Kaggle cell 2 of every pilot notebook → 6 lines `ok`: each E1 and E3 `best.pt` copied from `brats-confirmation-test` matches the sha256 pinned from the laptop copy, so `source.json` will pass `check_complete_cost.py` → AC-4, AC-5 (teacher and start weights row)
-- [ ] After the pilot: `check_complete_cost.py` → `PASS: 3 run(s) checked`; `select.py` twice → byte identical `selection.json` (`sha256sum`), committed as `experiments/0010-complete-cost/selection.json` → AC-5, AC-7, AC-8
+- [x] Kaggle step 1: `memory_test.py` on the T4 → `MEASURED`, peak VRAM, s/iter, val s/case and projected hours copied into the KAGGLE.md table before the pilot → AC-28
+- [x] Kaggle cell 2 of every pilot notebook → 6 lines `ok`: each E1 and E3 `best.pt` copied from `brats-confirmation-test` matches the sha256 pinned from the laptop copy, so `source.json` will pass `check_complete_cost.py` → AC-4, AC-5 (teacher and start weights row)
+- [x] After the pilot: `check_complete_cost.py` → `PASS: 3 run(s) checked`; `select.py` twice → byte identical `selection.json` (`sha256sum`), committed as `experiments/0010-complete-cost/selection.json` → AC-5, AC-7, AC-8
 
 ## Build step 4, comparison (added 2026-12-06 by /develop)
 - [ ] `uv run pytest -q tests/test_complete_cost_compare.py` → 42 passed → AC-9, AC-14 to AC-20, AC-29
@@ -68,7 +68,7 @@ _Steps derived from spec 0009 acceptance criteria. `/check verify` runs these; `
 - [x] `open_test.py --run <any> --fold val --proof --out results/scratch` → exit 2, `a proof goes to a scratch folder` → AC-25
 - [x] `compare_v2.py --runs experiments/0010-complete-cost/runs.toml --fold test --preflight` before `selection.json` → exit 2, `selection.json missing`, no `preflight-v2.json` → AC-24
 - [x] `compare_v2.py ... --fold val --preflight` → exit 2, `only for --fold test` → AC-24
-- [ ] Human, Kaggle T4, after `selection.json` (KAGGLE.md step 5): the proof of E3 seed 42 ends in `proof PASS`; record date, commit and the line in `context/progress-tracker.md` → AC-25
+- [x] Human, Kaggle T4, after `selection.json` (KAGGLE.md step 5): the proof of E3 seed 42 ends in `proof PASS`; record date, commit and the line in `context/progress-tracker.md` → AC-25
 - [x] Human, before the tag: `git diff --quiet prereg-v1 HEAD -- <SEALED_FILES>` exits 0 → AC-11
 
 ## Value sourcing (build step 5)
