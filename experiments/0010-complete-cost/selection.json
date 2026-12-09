@@ -1,0 +1,38 @@
+{
+  "chosen": "e8",
+  "code_commit": "38d435891c416c08dd1dc45ab7d2d5a4d6e06fba",
+  "e1": {
+    "complete_tcet": 0.8647944627447235,
+    "eval_id": "20261103-023817-f9b3afb6-val",
+    "incomplete": 0.46654664354125147,
+    "metrics_sha256": "406b3f96e2b7e7130e3ea7edeb507ce1d80642d62a06ed5b6ad537d76b6b3476"
+  },
+  "e3": {
+    "complete_tcet": 0.8518604734732885,
+    "eval_id": "20261106-024450-10cfa2cc-val",
+    "incomplete": 0.7407874683290013,
+    "metrics_sha256": "6ad816fa643d898f0eee13f8641c70a0576a0d266e08cf6744232be762ea9450"
+  },
+  "e3x": {
+    "complete_tcet": 0.8534513554422403,
+    "eval_id": "20261206-124541-f01c1efb-val",
+    "incomplete": 0.7417659903671014,
+    "metrics_sha256": "86df50aea48b393af0b35c55475bb16bfb27b67587cda2a7e07700753f62fb82"
+  },
+  "e8": {
+    "complete_tcet": 0.8584151793417901,
+    "eval_id": "20261208-002238-54c0d15f-val",
+    "incomplete": 0.7449181936855493,
+    "metrics_sha256": "690b22362db06a593939c5820ef3bbc6de7646663c362a76a662ce1de13dc65e"
+  },
+  "e9": {
+    "complete_tcet": 0.8674805260924948,
+    "eval_id": "20261206-050341-0d5f56b8-val",
+    "incomplete": 0.7212102221065443,
+    "metrics_sha256": "8187f10d9c51a1604f6dc8e43e3e68a36c05394a3db02ded41dbe9d3503b1185"
+  },
+  "eligible": [
+    "e3x",
+    "e8"
+  ]
+}

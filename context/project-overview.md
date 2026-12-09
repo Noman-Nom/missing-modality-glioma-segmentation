@@ -15,7 +15,7 @@ Hypotheses (to test, not assumed): performance varies across missing patterns; m
 Empirical study: controlled, subject-level, paired comparison of missing-modality strategies on a 4 GB GPU budget. Publication is a goal, not a guarantee. Novelty is unconfirmed until the literature review.
 
 ## Experiments
-E0 data inspection, E1 complete-input baseline, E2 missing-modality evaluation (all 15 non-empty subsets), E3 modality dropout, E4 presence indicator (core). E5 reduced labels, E6 self-supervised, E7 cross-dataset (extensions). Full detail in `project-draft.md`.
+E0 data inspection, E1 complete-input baseline, E2 missing-modality evaluation (all 15 non-empty subsets), E3 modality dropout, E4 presence indicator (core). E5 reduced labels, E6 self-supervised, E7 cross-dataset (extensions). Under RQ2, a sub question on the complete input cost (spec 0009): E8 distillation from E1 on the E3 base, E9 a complete input fine tune of E3, and E3x, E3 trained the same extra iterations with dropout, the control for E9. One is chosen on val and gets a second preregistered test look (`prereg-v2`). Full detail in `project-draft.md`.
 
 ## Setup answers (Step 0)
 

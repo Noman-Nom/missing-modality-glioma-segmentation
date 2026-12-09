@@ -22,6 +22,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 6  | Missing-modality evaluation, 15 patterns (E2)        | Slice 3    | done |
 | 7  | Modality dropout (E3) and presence indicator (E4)    | Slice 4    | in-progress |
 | 14 | Confirmation study: 3 seeds, cost test, E3b, test    | Slice 4    | done |
+| 15 | Remove the complete input cost (prereg-v2)           | Slice 4    | in-progress |
 | 8  | Reduced-label study (E5), optional                   | Slice 5    | planned |
 | 9  | Self-supervised pilot (E6), optional                 | Slice 5    | planned |
 | 10 | Cross-dataset evaluation (E7), only if independent   | Slice 5    | planned |
@@ -173,6 +174,22 @@ Done when: `prereg-v1` is public, all 12 models pass their checks, the literatur
 - [x] Test it: /test confirmation study
 - [x] Review it (fresh model): /check review confirmation study
 - [x] Document it: /document confirmation study
+
+### 15. Remove the complete input cost (prereg-v2) · GA (in-progress)
+Find a training strategy that keeps the missing sequence robustness of E3 and E4 but no longer loses Dice when all 4 sequences are present. On the prereg-v1 test set E3 and E4 lose about 0.020 to 0.026 Dice on TC and ET with complete input (WT is equivalent), and E3b did not fix it (RQ2). Candidates: distillation from E1 on complete inputs, or a complete input fine tune after dropout training. The test set is already opened, so selection uses val only, and a `prereg-v2` is published before any test look. 3 seeds, Kaggle T4. Spec: [0009](../../specs/thesis/0009-complete-input-cost/index.md). Code in `experiments/0010-complete-cost/`.
+Done when: `prereg-v2` is public before any test look, the chosen strategy is trained on 3 seeds and picked on val only, and a paired comparison on the complete input pattern and the 15 patterns says whether the cost is gone, with the verdict recorded either way.
+
+- [x] Design it (spec): /architect remove the complete input cost
+- [ ] Build it: /develop remove the complete input cost
+  - [x] Training thread: `init_state`, distillation hook, `train.py`, the E8, E9 and E3x configs, `source.json`, quick runs (AC-1 to AC-4, AC-28)
+  - [x] Selection thread: `select.py`, `check_complete_cost.py`, `runs.toml`, pilot steps in `KAGGLE.md` (AC-5 to AC-8, AC-13)
+  - [ ] Human run: the seed 42 pilot and `selection.json` (AC-7, AC-8)
+  - [x] Second look path: `compare_v2.py`, `open_test.py` gate and proof, tables, records (AC-9, AC-11, AC-12, AC-14 to AC-25, AC-27, AC-29)
+  - [ ] Human runs: proof, `prereg-v2` tag, seeds 43 and 44, val compare, preflight, test look (AC-10, AC-22, AC-24, AC-26)
+- [ ] Verify it: /check verify remove the complete input cost
+- [ ] Test it: /test remove the complete input cost
+- [ ] Review it (fresh model): /check review remove the complete input cost
+- [ ] Document it: /document remove the complete input cost
 
 ## Slice 5: Extensions (optional)
 

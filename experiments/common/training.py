@@ -398,11 +398,14 @@ def _val_point(tr, rec, run_dir, it, val_patterns, image_hook, prog, row, write_
     rec.write()
 
 
-def _loop(cfg, rec, run_dir, device, gen, resume_state, batch_hook, image_hook, val_patterns, prog):
+def _loop(cfg, rec, run_dir, device, gen, resume_state, batch_hook, image_hook, val_patterns, prog,
+          init_state=None):
     t = cfg["train"]
     tr = Trainer(cfg, device, rec.data["train_cases"], gen)
     if resume_state is not None:
-        tr.load_full_state(resume_state)
+        tr.load_full_state(resume_state)  # last.pt holds the full state; init_state is ignored
+    elif init_state is not None:
+        tr.model.load_state_dict(init_state)  # start weights only (spec 0009, AC-3)
     rec.update(n_params=tr.n_params)
     inject = os.environ.get("BASELINE_INJECT_INF")
     inject_at = int(inject) if inject else None
@@ -497,11 +500,12 @@ def _resume_record(run_dir, state, commit, dirty):
 
 def train(cfg, run_dir, run_id, train_cases, val_cases, *, device, quick=False,
           batch_hook=keep_batch, image_hook=keep_image, val_patterns=(SELECTION_PATTERN,),
-          resume=False):
+          resume=False, init_state=None):
     """Train one run into run_dir and keep its run.json current. Returns the exit code:
     0 ok, 1 failed (OOM, non finite loss), 130 Ctrl+C. Any other error writes status failed,
     then raises. resume=True continues the run in run_dir from its last.pt (the caller has run
-    the AC-11 guards); the cases and run_id then come from its run.json."""
+    the AC-11 guards); the cases and run_id then come from its run.json. init_state, a model state
+    dict, sets the start weights of a new run (spec 0009, AC-3); a resume ignores it."""
     errors = check_config(cfg) + check_cache(cfg, train_cases + val_cases)
     assert not errors, f"config or cache guard failed: {errors[:3]}"  # scripts exit 2 first
     run_dir = Path(run_dir)
@@ -531,7 +535,7 @@ def train(cfg, run_dir, run_id, train_cases, val_cases, *, device, quick=False,
             # expected when GradScaler skips the first step; not a nondeterminism warning
             warnings.filterwarnings("ignore", message="Detected call of `lr_scheduler.step")
             _loop(cfg, rec, run_dir, device, gen, state, batch_hook, image_hook, val_patterns,
-                  prog)
+                  prog, init_state)
         rec.update(status="ok")
     except torch.cuda.OutOfMemoryError as e:
         rec.update(status="failed", reason=f"CUDA out of memory: {str(e).splitlines()[0]}",

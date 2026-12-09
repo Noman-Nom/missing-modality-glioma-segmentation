@@ -2,4 +2,4 @@
 
 | Workspace | Scope file | Features | Done |
 |---|---|---|---|
-| thesis | [thesis/scope.md](thesis/scope.md) | 13 | 1 |
+| thesis | [thesis/scope.md](thesis/scope.md) | 14 | 1 |
