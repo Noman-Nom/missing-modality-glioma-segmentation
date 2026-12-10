@@ -1,0 +1,393 @@
+% Work summary: a progress report of the whole project, for the supervisor and for a CV.
+% Not a thesis chapter. Numbers were copied by hand from the result files named under each
+% table (results/ is the source of truth). Build: cd writing/summary && latexmk -xelatex work-summary.tex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}
+\IfFontExistsTF{Arial}{\newfontfamily\headfont{Arial}}{\newfontfamily\headfont{Liberation Sans}}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\definecolor{burg}{HTML}{7A1F3D}
+\definecolor{soft}{HTML}{F6EEF1}
+\usepackage{titlesec}
+\titleformat{\section}{\headfont\Large\bfseries\color{burg}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\headfont\large\bfseries\color{burg}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{mdframed}
+\newmdenv[backgroundcolor=soft,linecolor=burg,linewidth=0pt,leftline=true,
+  innerleftmargin=10pt,innerrightmargin=10pt,innertopmargin=8pt,innerbottommargin=8pt]{keybox}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\headfont\small\color{burg} Missing-modality glioma segmentation: work summary}
+\fancyhead[R]{\headfont\small 9 December 2026}
+\fancyfoot[C]{\small\thepage}
+
+\begin{document}
+
+\begin{center}
+{\headfont\color{burg}\LARGE\bfseries Segmenting Gliomas When Sequences Are Missing}\\[4pt]
+{\headfont\large A controlled comparison of training strategies for incomplete multimodal MRI}\\[10pt]
+{\large Work summary and status report}\\[6pt]
+Qarar Hussain \quad$\cdot$\quad Master's programme Data Science (09.04.01), NUST MISIS\\
+Supervisor: Kalitin Denis Vladimirovich \quad$\cdot$\quad Status as of 9 December 2026
+\end{center}
+
+\vspace{4pt}
+\begin{keybox}
+\textbf{In one paragraph.} Brain tumour MRI is normally read from four sequences (T1, T1ce, T2,
+FLAIR), but in practice one or more are often missing. I built a fully reproducible pipeline that
+trains a 3D U-Net on BraTS 2023 GLI and measures, on a held-out test set of 228 patients, how
+segmentation breaks when sequences are missing and which training strategy protects it. The main
+study is \textbf{finished and tested}: 12 models (4 strategies $\times$ 3 seeds), a hypothesis
+protocol fixed in a public git tag \emph{before} the test set was opened, and paired statistics on
+all 15 missing-sequence patterns. Main findings: a standard model loses on average 0.32 (WT) to 0.50
+(ET) Dice when sequences are missing; training with \emph{modality dropout} recovers about 0.26--0.29
+Dice on incomplete input, but costs about 0.02 Dice on tumour core and enhancing tumour when all
+four sequences are present. A follow-up study, now running, tests whether \emph{knowledge
+distillation} removes that cost; it is preregistered in a second public tag.
+\end{keybox}
+
+\section{The problem and the research questions}
+
+Multimodal MRI gives complementary views of a glioma: FLAIR shows oedema, T1ce shows the enhancing
+rim, T2 and T1 add anatomy. Many hospital scans lack one or more of these sequences. A segmentation
+model trained only on complete scans can then fail badly, and simply filling the missing channel
+with zeros is known to be a weak fix. The thesis asks:
+
+\begin{description}[leftmargin=1.2cm,style=nextline]
+\item[RQ1] How much does segmentation quality (Dice and HD95, for whole tumour WT, tumour core TC
+and enhancing tumour ET) change when one or more sequences are missing?
+\item[RQ2] Which practical strategy works best under identical conditions: zero filling, modality
+dropout, or presence indicators? A sub-question: what does robustness cost on complete input, and
+can that cost be removed?
+\item[RQ3] (optional) Does self-supervised pretraining or reduced-label training help?
+\item[RQ4] (optional) Do the results transfer to an independent dataset?
+\end{description}
+
+RQ1 and RQ2 are answered on the test set. RQ3 and RQ4 are optional extensions and have not been
+started; they will be reported as future work unless time allows.
+
+\textbf{Contribution.} A controlled, reproducible, subject-level empirical study on a small GPU
+budget: every strategy is trained and tested on the same patients, splits, metrics and seeds, and
+every claim rests on a paired test whose rule was written before the test data was seen. A
+literature review of 52 papers (gate count 50) found that a recent manuscript already compares the
+same three strategies at low resolution, so the study is framed as a full-resolution,
+multi-seed, preregistered \emph{confirmation}, plus a new test of the complete-input cost.
+This is a research study, not a clinical tool.
+
+\section{Data and experimental set-up}
+
+\begin{itemize}
+\item \textbf{Dataset.} BraTS 2023 adult glioma (GLI) training release: 1,251 cases from 1,133
+patients, labels 0 (background), 1 (necrosis), 2 (oedema), 3 (enhancing tumour). A data audit
+script checked every file (label values, channel order, alignment, brain masks, intensity ranges)
+and recorded the findings in \texttt{data/DATA.md}.
+\item \textbf{Split.} Fixed by code at the \emph{patient} level (118 patients have two time
+points, so a case-level split would leak): 791 train, 114 validation, 228 test patients (seed 42).
+A test proves no patient is in two folds.
+\item \textbf{Missing patterns.} All 15 non-empty subsets of the four sequences, defined in code
+before any result. Pattern 1 is complete input; patterns 2--15 are incomplete. A missing sequence
+is set to zero.
+\item \textbf{Model.} MONAI residual 3D U-Net, channels 32--64--128--256--320, $128^3$ patches,
+batch 1, AdamW (lr $10^{-3}$, warm-up then cosine decay), Dice + BCE loss on the three overlapping
+regions, 40,000 iterations, gradient clipping, float32. Sliding-window inference, overlap 0.5.
+\item \textbf{Hardware.} Development on a laptop (Quadro T2000, 4\,GB VRAM); full training on
+Kaggle Tesla T4 GPUs (about 7--11 hours per model). Peak memory about 1.1\,GB, so everything
+also fits the 4\,GB laptop.
+\item \textbf{Metrics and statistics.} Dice and HD95 per region; a fixed rule for empty regions;
+paired Wilcoxon signed-rank tests with Holm correction; Friedman tests across patterns; 95\%
+percentile bootstrap confidence intervals (10,000 resamples). With three seeds, each patient's
+score is first averaged over the seeds, then compared.
+\end{itemize}
+
+\section{The strategies compared}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Arm & What it does in training \\
+\midrule
+E1 & Baseline: trained on complete input only; missing sequences are zero-filled at test time. \\
+E3 & Modality dropout: each training sample gets one of the 15 patterns at random (equal chance), and the missing channels are zeroed. \\
+E4 & Dropout plus presence indicator: as E3, with 4 extra input channels saying which sequences are present. \\
+E3b & Exposure control: as E3, but half of the samples are complete, to test whether seeing complete input more often removes the cost. \\
+\midrule
+E8 & Distillation (follow-up study): E3 dropout, but the target mixes the true mask with the soft prediction of the frozen E1 teacher on the complete image ($\alpha = 0.5$). \\
+E9 & Fine-tune (follow-up): E3 fine-tuned for 8,000 extra iterations on complete input only. \\
+E3x & Control for E9: E3 trained the same 8,000 extra iterations, still with dropout. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{How the study protects itself from bias}
+
+This is the part of the work I consider most important, because a small study is only credible if
+the reader can trust that the numbers were not tuned to look good.
+
+\begin{enumerate}
+\item \textbf{Preregistration in public.} The hypotheses, decision rules, margins and code were
+frozen in a public git tag (\texttt{prereg-v1}) and GitHub release before any test case was
+scored. The follow-up study has its own tag, \texttt{prereg-v2}.
+\item \textbf{A sealed test set.} Evaluation code refuses to touch the test fold unless a guard
+passes: the protocol hash, configuration hash, checkpoint hash and split hash must all equal those
+of the validation run. The test set was opened exactly once, for all 12 models together.
+\item \textbf{Decision rules in code.} Verdict words (\emph{supported}, \emph{equivalent},
+\emph{cost}, \emph{inconclusive}) are written by scripts from fixed rules, not by me.
+\item \textbf{Three seeds and a seed-agreement check.} A claim also needs the individual seeds to
+agree; otherwise it is labelled \emph{split}.
+\item \textbf{Reproducibility.} Every run logs its git commit, configuration hash, library
+versions, GPU and seed. Every table is produced by a script. Re-runs of the analysis are byte
+identical, and an independent re-scoring on Kaggle (\texttt{proof PASS}) matched the stored results.
+\item \textbf{Automated checks.} More than 1,250 fast automated tests (pytest) cover data loading,
+split leakage, metrics on toy cases with known answers, determinism, resume after a crashed
+session, and every guard. Each experiment also ships its own check script.
+\end{enumerate}
+
+\section{Results so far}
+
+All results below are on the \textbf{test set} (228 patients), averaged over seeds 42, 43 and 44,
+unless marked as validation.
+
+\subsection{RQ1: how much does a standard model lose?}
+
+The baseline E1 does well on complete input (Dice WT 0.906, TC 0.888, ET 0.848). Table~\ref{tab:patterns}
+shows what happens when sequences are missing. The confirmatory tests were \emph{supported} in
+all three regions and for all three seeds: every incomplete pattern is worse than complete input
+(Holm-corrected), and the size of the drop depends on \emph{which} sequence is missing (Friedman test).
+
+\begin{table}[ht]
+\centering\small
+\caption{Mean test Dice per missing pattern, baseline E1 versus dropout E3 (3-seed means, 228
+patients). Source: \texttt{results/0007-confirmation/compare-test/patterns.csv}.}
+\label{tab:patterns}
+\begin{tabular}{@{}rlcccccc@{}}
+\toprule
+& & \multicolumn{2}{c}{WT} & \multicolumn{2}{c}{TC} & \multicolumn{2}{c}{ET} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+\# & Sequences available & E1 & E3 & E1 & E3 & E1 & E3 \\
+\midrule
+1  & T1 + T1ce + T2 + FLAIR & 0.906 & 0.900 & 0.887 & 0.862 & 0.847 & 0.827 \\
+2  & T1ce + T2 + FLAIR      & 0.896 & 0.900 & 0.868 & 0.861 & 0.825 & 0.819 \\
+3  & T1 + T2 + FLAIR        & 0.875 & 0.892 & 0.390 & 0.663 & 0.077 & 0.494 \\
+4  & T1 + T1ce + FLAIR      & 0.868 & 0.891 & 0.852 & 0.864 & 0.835 & 0.825 \\
+5  & T1 + T1ce + T2         & 0.608 & 0.853 & 0.771 & 0.862 & 0.747 & 0.824 \\
+6  & T2 + FLAIR             & 0.856 & 0.889 & 0.400 & 0.651 & 0.041 & 0.486 \\
+7  & T1ce + FLAIR           & 0.806 & 0.887 & 0.774 & 0.853 & 0.770 & 0.818 \\
+8  & T1 + FLAIR             & 0.796 & 0.886 & 0.406 & 0.646 & 0.103 & 0.472 \\
+9  & T1ce + T2              & 0.599 & 0.845 & 0.748 & 0.859 & 0.715 & 0.816 \\
+10 & T1 + T2                & 0.394 & 0.844 & 0.147 & 0.633 & 0.028 & 0.460 \\
+11 & T1 + T1ce              & 0.328 & 0.764 & 0.445 & 0.849 & 0.466 & 0.812 \\
+12 & FLAIR                  & 0.597 & 0.870 & 0.242 & 0.590 & 0.063 & 0.433 \\
+13 & T2                     & 0.520 & 0.823 & 0.337 & 0.599 & 0.119 & 0.436 \\
+14 & T1ce                   & 0.004 & 0.725 & 0.005 & 0.823 & 0.030 & 0.787 \\
+15 & T1                     & 0.006 & 0.706 & 0.004 & 0.539 & 0.026 & 0.366 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+What the table shows, in plain words:
+\begin{itemize}
+\item \textbf{T1ce is essential for the tumour core and enhancing tumour} for the baseline: without
+it (patterns 3, 6, 8, 10), E1's ET Dice falls from 0.847 to 0.03--0.10.
+\item \textbf{FLAIR is essential for the whole tumour}: without it (pattern 5), WT falls from 0.906 to 0.608.
+\item \textbf{A single sequence is useless for the baseline}: with only T1ce or only T1, Dice is near zero in every region.
+\end{itemize}
+
+\subsection{RQ2: which strategy protects the model, and at what cost?}
+
+\begin{table}[ht]
+\centering\small
+\caption{Test Dice, 3-seed means, 228 patients. ``Incomplete'' is the mean over the 14 incomplete
+patterns. Source: \texttt{results/0007-confirmation/compare-test/summary.csv}.}
+\label{tab:rq2}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{3}{c}{Complete input (pattern 1)} & \multicolumn{3}{c}{Incomplete (patterns 2--15)} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Arm & WT & TC & ET & WT & TC & ET \\
+\midrule
+E1 baseline            & 0.906 & 0.888 & 0.848 & 0.583 & 0.457 & 0.347 \\
+E3 dropout             & 0.900 & 0.863 & 0.827 & 0.842 & 0.736 & 0.632 \\
+E4 dropout + presence  & 0.898 & 0.862 & 0.823 & 0.836 & 0.731 & 0.626 \\
+E3b exposure control   & 0.901 & 0.876 & 0.837 & 0.828 & 0.714 & 0.612 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The preregistered verdicts, as written by the analysis script:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Hypothesis & Question & Test verdict (WT / TC / ET) \\
+\midrule
+H2a & Dropout (E3) beats the baseline on incomplete input & supported / supported / supported \\
+H2b & Presence indicator (E4) beats the baseline on incomplete input & supported / supported / supported \\
+H2c & E4 beats E3 (does the indicator add anything?) & not supported in all three \\
+H3a & Does E3 cost accuracy on complete input? (margin 0.015) & equivalent / cost / cost \\
+H3b & Does E4 cost accuracy on complete input? (margin 0.015) & equivalent / cost / cost \\
+H4  & Does more complete exposure (E3b) remove the cost while keeping robustness? & not supported in all three \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Dropout works.} On incomplete input it improves mean Dice by +0.259 (WT), +0.279 (TC)
+and +0.286 (ET) over the baseline, with all three seeds agreeing (Holm $p < 10^{-32}$).
+\item \textbf{Presence indicators add nothing.} E4 is slightly \emph{below} E3 (about $-0.005$ Dice).
+The simpler method is enough.
+\item \textbf{Robustness has a price.} On complete input, E3 loses 0.025 Dice on TC and 0.021 on ET
+compared with the baseline (95\% CI entirely below zero); WT is within the 0.015 margin.
+\item \textbf{More complete exposure is not the answer.} E3b narrows the complete-input gap but
+loses robustness on incomplete input, so H4 fails.
+\end{itemize}
+
+\subsection{Error analysis (exploratory)}
+
+A separate, descriptive analysis (no new p-values) studied where models fail: results by tumour
+size (terciles fixed on validation), failure rates (Dice below 0.5), cases with empty ground truth,
+cases where Dice and HD95 disagree, and the ten worst patients. Its cut points were frozen and
+committed before the single test run. It produced 12 tables and 8 figure files for the thesis, and
+a claim map that ties every verdict line to its evidence.
+
+\section{Current work: removing the complete-input cost}
+
+The result ``dropout costs about 0.02 Dice on TC and ET'' raises a natural follow-up: can the
+cost be removed cheaply? Because the test set had already been opened once, the follow-up is run
+under a second, stricter protocol:
+
+\begin{enumerate}
+\item \textbf{Pilot on validation only (done).} Three remedies (E8, E9, E3x) were trained at seed 42.
+A selection rule written and committed \emph{before} any pilot number existed picks one: a remedy
+is eligible if it beats E3 on complete TC/ET and is not more than 0.015 worse on incomplete input;
+the cheapest eligible one within 0.002 of the best wins.
+\item \textbf{Result of the pilot.} Eligible: E3x and E8. \textbf{Chosen: E8 (distillation).}
+\item \textbf{Proof and preregistration (done).} An independent re-scoring on Kaggle reproduced the
+stored results (\texttt{proof PASS}); the follow-up hypotheses H5--H7 were frozen in the public tag
+\texttt{prereg-v2} (9 December 2026).
+\end{enumerate}
+
+\begin{table}[ht]
+\centering\small
+\caption{Pilot, \textbf{validation} set, seed 42 only (114 patients). ``Complete TC/ET'' is the mean
+of TC and ET Dice at complete input; ``Incomplete'' is the mean over regions and patterns 2--15.
+These numbers were used for selection only; they are not test results. Source:
+\texttt{results/0010-complete-cost/selection.json}.}
+\label{tab:pilot}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Arm & Complete TC/ET & Incomplete \\
+\midrule
+E1 baseline                 & 0.8648 & 0.4665 \\
+E3 dropout                  & 0.8519 & 0.7408 \\
+E8 distillation (\textbf{chosen}) & 0.8584 & 0.7449 \\
+E9 complete fine-tune       & 0.8675 & 0.7212 \\
+E3x dropout, trained longer & 0.8535 & 0.7418 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+E9 has the best complete-input score but loses too much robustness, so the rule excludes it. E8
+keeps (and slightly improves) robustness while recovering part of the complete-input gap on validation.
+Whether it removes the cost on the test set is exactly what the next step will decide.
+
+\textbf{Status today.} The training of E8 seed 43 has been submitted to Kaggle (about 11 hours);
+seed 44 follows. The headline claim ``the complete-input cost is removed'' will be written only if,
+on test, H5 reads \emph{equivalent} or \emph{gain} for both TC and ET \emph{and} robustness is
+\emph{not worse} than E3 in all three regions. Any other outcome is reported as it is.
+
+\section{Next steps}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}rYl@{}}
+\toprule
+& Step & Estimate \\
+\midrule
+1 & Train and score E8 seeds 43 and 44 on Kaggle & about 27 GPU hours \\
+2 & Check the runs, fill the run manifest, run the validation comparison & 1 day \\
+3 & Pin the commit, preflight, upload; the single test look of E8 (with your approval) & 1--2 days \\
+4 & Test comparison, tables, record the outcome honestly (positive or negative) & 1 day \\
+5 & Verify the 19 bibliography entries against DOI/arXiv (none verified yet) & in parallel \\
+6 & Write the thesis prose: methods, results (RQ1, RQ2), discussion, conclusion & main remaining work \\
+7 & Optional RQ3/RQ4 only if time allows; otherwise future work & --- \\
+8 & Prepare a journal manuscript from the thesis (submission target before June 2027) & after the thesis \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The thesis build system is already in place: a LaTeX skeleton whose chapters pull every number from
+generated tables, and a checker that refuses the final build if any asset is missing or any chapter
+does not map to a research question.
+
+\textbf{Questions for the supervisor.} (1) The university thesis template and page limit.
+(2) Whether a Russian abstract is required. (3) Ethics wording for a public, anonymised dataset.
+(4) Whether RQ3/RQ4 should be dropped formally to focus on RQ1/RQ2.
+
+\section{Limitations (stated openly)}
+
+\begin{itemize}
+\item One dataset (BraTS 2023 GLI) and one architecture (a compact 3D U-Net); no external
+validation, because independence of MSD Task01 from BraTS cannot be shown.
+\item ``Missing'' is simulated by zeroing a channel; real missing data may also differ in quality.
+\item The follow-up study is a second look at a test set that was already opened once; this is why
+it is preregistered separately and reported as a confirmation of one chosen remedy only.
+\item The bibliography is not yet verified; the thesis will cite only verified sources.
+\end{itemize}
+
+\section{Skills and outputs (for a CV)}
+
+\begin{itemize}
+\item \textbf{Deep learning for medical imaging:} 3D segmentation with PyTorch and MONAI; 15 completed
+full training runs of 7--11 GPU hours each on BraTS; modality dropout, presence indicators, knowledge
+distillation, fine-tuning; debugging a float16 overflow (moved to float32 with gradient clipping).
+\item \textbf{Statistics and experimental design:} paired Wilcoxon, Holm, Friedman, bootstrap CIs,
+equivalence testing with a margin, multi-seed agreement, preregistration with public git tags.
+\item \textbf{Reproducible research engineering:} uv-locked environment, run logging with hashes,
+crash-safe resume, sealed test-set guards, over 1,250 automated tests, CI, Kaggle GPU pipelines.
+\item \textbf{Research practice:} literature review of 52 papers, written specifications and
+architecture decision records, independent code reviews, honest reporting of negative results.
+\end{itemize}
+
+\vspace{6pt}
+\noindent\textit{CV line (suggested):} Designed and ran a preregistered, multi-seed study of
+missing-MRI-sequence robustness for 3D brain tumour segmentation (PyTorch/MONAI, BraTS 2023,
+228-patient held-out test set); showed that modality dropout raises incomplete-input Dice by
+about 0.26--0.29 at a cost of about 0.02 on complete input, and am testing distillation to remove it.
+
+\appendix
+\section{Timeline of the work}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Date (2026) & Milestone \\
+\midrule
+17 Oct & Repository, research plan and 7-page proposal \\
+20--25 Oct & Data audit of all 1,470 BraTS cases, patient-level split, environment, end-to-end tracer run \\
+3 Nov & E1 baseline trained on Kaggle (after fixing a float16 overflow) \\
+5 Nov & E2: all 15 missing patterns evaluated on validation \\
+6 Nov & E3 dropout and E4 presence indicator trained \\
+7 Nov & Confirmation study designed; protocol tagged \texttt{prereg-v1} \\
+7--21 Nov & Literature review, 52 papers \\
+8--28 Nov & Nine more trainings (seeds 43, 44 and the E3b arm); validation comparison \\
+29 Nov--2 Dec & The single test opening of all 12 models; test verdicts \\
+2--4 Dec & Error analysis (frozen cut points, one test run) \\
+5 Dec & Thesis build system; follow-up study (complete-input cost) designed \\
+6--9 Dec & Pilot of E8, E9, E3x; E8 chosen; proof PASS; \texttt{prereg-v2} tagged; E8 seed 43 submitted \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}
